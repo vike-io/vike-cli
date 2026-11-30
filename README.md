@@ -166,8 +166,9 @@ be published (charts, tables, screenshots, aggregated results and up to 100 rows
 data and full datasets may not, and commercial use needs a written agreement. Plans and limits:
 [Pricing](https://vike.io/pricing); an API key: [API](https://vike.io/data/api).
 
-Output is a table on a terminal and JSON with `--json` or whenever stdout is piped. A tool that refuses its input
-exits 1 in every mode:
+Output is a table on a terminal and JSON with `--json` or whenever stdout is piped. The table rounds numbers
+below a thousand to 6 significant digits and shortens larger ones to K/M/B; JSON carries every value exactly as
+served. A tool that refuses its input exits 1 in every mode:
 
 ```bash
 vike-data token search BTC --json | jq '.'

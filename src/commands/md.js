@@ -1,4 +1,5 @@
 import { addTool } from './tool-command.js';
+import { fmtNum } from '../format.js';
 
 // Each subcommand is one GET of the REST namespace /v1/marketdata (not an MCP tool): the flags are
 // exactly its query parameters (the server refuses any other with a 400), and --json prints the
@@ -134,7 +135,7 @@ export function markLegs(row) {
   const out = { ...row };
   for (const p of ['', 'long_', 'short_', 'buy_', 'sell_']) {
     const rate = [`${p}funding_rate`, `${p}daily_pct`].find((k) => k in out);
-    if (out[`${p}capped`] === true && rate) out[rate] = `${out[rate]} capped`;
+    if (out[`${p}capped`] === true && rate) out[rate] = `${typeof out[rate] === 'number' ? fmtNum(out[rate]) : out[rate]} capped`;
     delete out[`${p}capped`];
     if (`${p}interval_src` in out) {
       const h = out[`${p}interval_h`];

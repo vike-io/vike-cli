@@ -10,4 +10,6 @@ New `md` commands and fields for the `/v1/marketdata` routes added since 0.24.0:
 - `md funding-now`: the table shows the new fields. Per venue: `avg_apr_7d` / `avg_apr_30d`, `cum_1d` / `cum_7d` / `cum_30d` and `oi_usd`. On arbitrage pairs: `opportunity_age_h`, `stability_7d`, `spread_avg_7d_daily_pct` / `spread_avg_30d_daily_pct` and each leg's `next_daily_pct`.
 - In the table view of `md funding-now`, `md carry` and `md spreads`, a venue that is delisting or reduce-only is marked after its name, e.g. `binance (delisting 2026-12-08)` or `bybit (reduce_only)`. `--json` keeps the raw `market_status` and `delist_ts`.
 
+- Table output (every command, never `--json` or piped output) prints numbers below a thousand at up to 6 significant digits, with the float noise gone: `0.10950000000000001` prints as `0.1095`, and `0.0000259` stays `0.0000259`.
+
 The `vike`, `vike-perp-funding`, `vike-perp-overview` and `vike-perp-carry` skills name them.
