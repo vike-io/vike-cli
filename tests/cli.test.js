@@ -30,6 +30,7 @@ describe('cli --help', () => {
     ['polymarket'],
     ['md'],
     ['md', 'carry'],
+    ['md', 'spreads-history', 'BTC'],
     ['candles'],
     ['candles', 'hl', 'BTC'],
     ['candles', 'polymarket', '123'],

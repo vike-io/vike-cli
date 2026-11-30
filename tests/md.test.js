@@ -39,6 +39,12 @@ describe('md', () => {
     [['funding-now', 'ETH'], '/v1/marketdata/perp/funding/current', { symbol: 'ETH' }],
     [['spreads'], '/v1/marketdata/perp/spreads', {}],
     [['spreads', 'SOL'], '/v1/marketdata/perp/spreads', { symbol: 'SOL' }],
+    [['spreads-history', 'BTC', '--a', 'binance', '--b', 'okx'], '/v1/marketdata/perp/spreads/history',
+      { symbol: 'BTC', exchange_a: 'binance', exchange_b: 'okx' }],
+    [['spreads-history', 'ETH', '--a', 'bybit', '--b', 'binance', '--market-a', 'perp', '--market-b', 'spot',
+      '--interval', '4h', '--start', '2026-11-01', '--end', '1796083200'], '/v1/marketdata/perp/spreads/history',
+      { symbol: 'ETH', exchange_a: 'bybit', exchange_b: 'binance', market_a: 'perp', market_b: 'spot', interval: '4h',
+        start: '2026-11-01', end: '1796083200' }],
     [['oi', 'BTC'], '/v1/marketdata/perp/oi', { symbol: 'BTC' }],
     [['oi', 'BTC', '--exchange', 'binance', '--hours', '48'], '/v1/marketdata/perp/oi',
       { symbol: 'BTC', exchange: 'binance', hours: '48' }],
@@ -103,5 +109,18 @@ describe('markLegs (the table view; --json is untouched)', () => {
       long_capped: true, short_daily_pct: 0.2, short_interval_h: 8, short_interval_src: 'venue', short_capped: false }))
       .toEqual({ symbol: 'Y', long_daily_pct: '-0.3 capped', long_interval_h: '1h', short_daily_pct: 0.2,
         short_interval_h: '8h' });
+  });
+});
+
+describe('md spreads-history', () => {
+  it('refuses to run without --b, before any request', async () => {
+    vi.stubEnv('VIKE_API_KEY', 'vk_test');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const program = new Command().exitOverride().configureOutput({ writeErr: () => {} });
+    registerMarketdata(program);
+    await expect(program.parseAsync(['node', 'vike-data', 'md', 'spreads-history', 'BTC', '--a', 'binance']))
+      .rejects.toMatchObject({ code: 'commander.missingMandatoryOptionValue' });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

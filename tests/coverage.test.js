@@ -24,7 +24,7 @@ const EXPECTED_SUBCMDS = {
                'market-stats', 'settlement', 'settlements', 'chainlink-prices', 'archive', 'leaderboard'],
   predictfun: ['overview', 'markets', 'market', 'orderbook', 'market-trades', 'wallet', 'wallet-trades', 'wallet-flows',
                'leaderboard'],
-  marketdata: ['funding', 'funding-now', 'spreads', 'oi', 'long-short', 'liquidations', 'carry'],
+  marketdata: ['funding', 'funding-now', 'spreads', 'spreads-history', 'oi', 'long-short', 'liquidations', 'carry'],
   candles: ['hl', 'polymarket'],
   hl: ['cohort-metrics', 'segments', 'wallet', 'wallet-activity', 'leaderboard', 'liquidations',
        'market', 'builders', 'vaults', 'vault', 'orders', 'twaps', 'ledger', 'leverage-changes',

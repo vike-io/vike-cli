@@ -32,7 +32,13 @@ Pass the base asset (`BTC`, not `BTCUSDT`); `--exchange` is lower case.
 vike-data perp spreads --json                 # up to 10 symbols with a cross-venue price gap >= 0.5%
 vike-data perp spreads --symbol BTC --json    # the same list, filtered to one symbol
 vike-data md spreads --json                   # the same answer from the REST API /v1/marketdata
+vike-data md spreads-history BTC --a binance --b okx --interval 4h --json   # one pair's gap over time, in bps
 ```
+
+`md spreads-history` is leg A's price over leg B's per bucket, in basis points: `(A / B - 1) x 10,000`, positive when A is the dearer. It covers any two venues, perp or spot (`--market-a`, `--market-b`), since 2026-05-30, over the last 7 days unless `--start`/`--end` say otherwise.
+- `high_bps_bound` and `low_bps_bound` only BOUND the bucket's extremes, because each leg's extreme can fall on a different minute. Don't quote them as observed spreads.
+- `book_bps_a` and `book_bps_b` are each leg's mean bid-ask width.
+- A bucket where one leg was unpriced has no row.
 
 Rows: `symbol`, `buy_exchange`, `buy_price`, `sell_exchange`, `sell_price`, `spread_pct`. Pre-ranked: cite the rows directly.
 

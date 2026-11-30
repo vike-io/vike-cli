@@ -38,6 +38,23 @@ export function registerMarketdata(program) {
     desc: 'The 10 widest cross-venue price gaps (>= 0.5%): buy on one venue, sell the dearer perp; a symbol filters those 10',
   });
 
+  addTool(cmd, 'spreads-history <symbol>', {
+    path: `${P}/spreads/history`,
+    args: ['symbol'],
+    desc: 'Price of leg A over leg B per bucket, in bps ((A / B - 1) x 10,000), since 2026-05-30: open, close, avg, high/low bounds, samples, bid-ask width',
+    options: [
+      ['--a <venue>', 'Leg A\'s venue, lower case (e.g. binance)', true],
+      ['--b <venue>', 'Leg B\'s venue, lower case (e.g. okx)', true],
+      ['--market-a <m>', 'perp (default) | spot'],
+      ['--market-b <m>', 'perp (default) | spot'],
+      ['--interval <i>', '1h (default) | 4h | 1d; 4h and 1d buckets start at 00:00 UTC'],
+      ['--start <time>', 'From this time, inclusive: ISO-8601 or unix seconds, floored to the interval (default: 7 days before --end)'],
+      ['--end <time>', 'Before this time, exclusive; same forms (default: now)'],
+    ],
+    names: { a: 'exchange_a', b: 'exchange_b' },
+    human: (r) => (r?.rows?.length ? r.rows : r), // no rows: the whole answer, so its `note` shows
+  });
+
   addTool(cmd, 'oi <symbol>', {
     path: `${P}/oi`,
     args: ['symbol'],
