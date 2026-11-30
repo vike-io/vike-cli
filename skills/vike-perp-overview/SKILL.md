@@ -21,6 +21,8 @@ vike-data call perp_long_short --args '{"symbol":"ETH","exchange":"okx","hours":
 
 Pass the base asset (`BTC`, not `BTCUSDT`); `exchange` is lower case.
 
+The REST API `/v1/marketdata` has commands for the same reads: `vike-data md oi BTC`, `md long-short BTC` and `md spreads` (one GET each, not MCP). Their rows are shaped by that route, not like the tools' fields below: read them from `--json`.
+
 - **`oi_usd` is USD notional** (open contracts x mark price when polled): not a contract count, so venues add up, and it moves with price even when no position opens or closes. Venues: aster, binance, bitget, bybit, hyperliquid, kucoin, okx. A venue silent for over an hour is under `stale_venues` and NOT in `venues`: never add it into a total.
 - **`long_share` / `short_share` are fractions of 1**; `long_short_ratio` = long / short, above 1 = long-heavy. **Each venue counts something different, named in the row's `basis`**: binance top traders by positions; okx and gate top traders by accounts; bybit all accounts. Never average across venues; compare a venue with its own history.
 - About 40 major symbols per venue: any other symbol returns empty lists and a `note`, never zeros.

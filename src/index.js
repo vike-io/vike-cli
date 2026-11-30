@@ -6,6 +6,7 @@ import { registerPerp } from './commands/perp.js';
 import { registerAlerts } from './commands/alerts.js';
 import { registerPolymarket } from './commands/polymarket.js';
 import { registerPredictfun } from './commands/predictfun.js';
+import { registerMarketdata } from './commands/md.js';
 import { registerLabels } from './commands/labels.js';
 import { registerCandles } from './commands/candles.js';
 // New wallet subcommands (counterparties, pnl-history, balances, ens) are
@@ -69,6 +70,7 @@ registerPerp(program);
 registerAlerts(program);
 registerPolymarket(program);
 registerPredictfun(program);
+registerMarketdata(program);
 registerLabels(program);
 registerCandles(program);
 registerHl(program);

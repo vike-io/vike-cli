@@ -18,7 +18,8 @@ for the wallet and token tools. The same data is served three ways: an **MCP ser
 this CLI calls), a **REST API** at `https://data.vike.io/v1/`, and the **Parquet archive** at
 `https://data.vike.io/archive/`. A key allows 20,000 requests an hour, and an account can hold up
 to 5 keys; archive downloads are not counted. The archive manifest and a sample market need no key
-at all. Market data from centralised exchanges is not offered through the REST API.
+at all. Perpetual-futures market data from centralised exchanges (funding, cross-venue spreads, open
+interest, long/short, funding carry) is served at `https://data.vike.io/v1/marketdata/` (`vike-data md`).
 
 ## Install
 
@@ -135,8 +136,10 @@ not only the HTTP status. A rate-limited call gets HTTP 429 with `Retry-After: 6
 
 ## CLI commands
 
-Every data command is one `tools/call` to the MCP server. `vike-data <group> --help` lists the flags;
-`vike-data schema --pretty` prints every tool the server exposes, with its parameters.
+Every data command is one `tools/call` to the MCP server, except `vike-data md`: one GET of the REST
+API `/v1/marketdata` with the same key, whose `--json` output is the route's body as served.
+`vike-data <group> --help` lists the flags; `vike-data schema --pretty` prints every tool the server
+exposes, with its parameters.
 
 | Command | Subcommands | MCP tool |
 |---|---|---|
@@ -148,6 +151,7 @@ Every data command is one `tools/call` to the MCP server. `vike-data <group> --h
 | `vike-data candles` | `hl <symbol>` (Hyperliquid perp or spot, from executed fills; `--view export`, or `--view latest` for the newest bar of every symbol), `polymarket <token_id>` (one outcome token); live bars: `stream hl --channel hl.candles` | `hl_ohlcv`, `polymarket_ohlcv` |
 | `vike-data polymarket` (`pm`) | `markets`, `market <condition_id>`, `wallet <address>`, `smart-money`, `leaderboard`, `market-trades <condition_id>`, `tape`, `orderbook <token_id>`, `market-stats <token_id>`, `settlement <condition_id>`, `settlements`, `chainlink-prices <symbol>` (the Chainlink prices the crypto up/down markets resolve on), `archive` | `polymarket_markets`, `polymarket_market_detail`, `polymarket_wallet`, `polymarket_smart_money`, `polymarket_leaderboard`, `polymarket_market_trades`, `polymarket_tape`, `polymarket_orderbook`, `polymarket_market_stats`, `polymarket_settlement`, `polymarket_settlements_bulk`, `polymarket_chainlink_prices`, `polymarket_archive` |
 | `vike-data predictfun` (`pf`) | `overview`, `markets`, `market <market_id>`, `orderbook <market_id>`, `market-trades <market_id>`, `wallet <address>` (positions and P&L), `wallet-trades <address>`, `wallet-flows <address>` (USDT deposits and withdrawals), `leaderboard` | `predictfun_overview`, `predictfun_markets`, `predictfun_market_detail`, `predictfun_market_book`, `predictfun_market_trades`, `predictfun_wallet_positions`, `predictfun_wallet_trades`, `predictfun_leaderboard` |
+| `vike-data marketdata` (`md`) | CEX perps: `funding <symbol>` (history: `--exchange`, `--start`, `--end`, `--limit`), `funding-now [symbol]` (each venue now; no symbol: the funding-arbitrage ranking), `spreads`, `oi <symbol>`, `long-short <symbol>`, `carry` (`--costs none\|fees\|fees_slippage`, `--fee-bps`, `--slippage-bps`, `--horizon <hours>`, `--min-spread-pct`, `--sort net\|gross`, `--limit`: `gross_apr` and `net_apr`, `fees_usd`, break-even hours) | REST, not MCP: `GET /v1/marketdata/perp/funding`, `/funding/current`, `/spreads`, `/oi`, `/long-short`, `/carry` |
 | `vike-data alerts` | `list`, `channels`, `create`, `edit`, `delete`, `events`, `resend`, `register-webhook`, `test-webhook`, `rotate-secret`: transfer alerts (a token or one wallet, on eth, bsc, base, hyperevm) Hyperliquid alerts (`--type hl_wallet`, `hl_cohort_fill`, `hl_liquidation`, `hl_cohort_bias`, `hl_liq_proximity`, `hl_wallet_orders`: one wallet's orders placed or gone, `--side`, `--events placed gone`) and Polymarket alerts (`--type pm_wallet_trade`, `pm_market_trade`, `pm_price_move`, `pm_resolution`), by email or an HTTPS webhook, HMAC-signed; at most 200 active alerts per account; `events` pages by `--cursor` while `has_more` is true (a page ends at about 2 MB) | `alerts_*` |
 | `vike-data stream <path>` | live events from `wss://stream.vike.io/v1/stream/<path>` (`hl`, `hl-cohorts`, `onchain`, `polymarket`) as NDJSON: `--channel` (one or more), `--filter key=value`, `--cursor` | WebSocket, not MCP |
 | `vike-data stream` | `info`, `check <channel>` (the server's validator), `events <channel>` (stored events, 3 days), `connections` (yours) | `stream_info`, `stream_check_filter`, `stream_events`, `stream_connections` |
@@ -193,7 +197,7 @@ Downloads go to `./vike-archive/`.
 
 ## For AI agents
 
-This package ships **51 skill playbooks** under [`skills/`](skills/): markdown files an AI coding
+This package ships **52 skill playbooks** under [`skills/`](skills/): markdown files an AI coding
 agent loads so it knows when and how to call each command. [`skills.sh.json`](skills.sh.json) groups
 them by domain (Quick start, Tokens, Wallets, CEX perps, Hyperliquid perps, Candles, Polymarket, Predict.fun, Alerts, Live streams). The
 entry point is the umbrella skill `vike`, which routes a question to the specialised skill. Per-tool
@@ -222,7 +226,7 @@ block in files it does not own.
 | Variable | Default | Purpose |
 |---|---|---|
 | `VIKE_API_KEY` | — | API key; wins over the saved config |
-| `VIKE_MCP_URL` | `https://data.vike.io/mcp` | MCP endpoint override |
+| `VIKE_MCP_URL` | `https://data.vike.io/mcp` | MCP endpoint override; `md` sends its REST calls to the same origin |
 | `VIKE_NO_TELEMETRY=1` or `DO_NOT_TRACK=1` | telemetry on | Turns off anonymous usage telemetry |
 | `VIKE_NO_UPDATE_CHECK=1` or `NO_UPDATE_NOTIFIER=1` | check on | Turns off the background npm update check |
 

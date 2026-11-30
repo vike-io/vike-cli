@@ -41,6 +41,18 @@ annualised_pct = daily_pct × 365
 
 `vol_24h_usd` is the venue's 24h perp notional: use it as the liquidity check.
 
+### C. History, and the arb after costs
+
+Both modes above are a snapshot. The REST API `/v1/marketdata` adds the past and the costs (`vike-data md`, one GET each; the rows are shaped by that route, so read them from `--json`):
+
+```bash
+vike-data md funding BTC --exchange bybit --start 2026-11-23 --json   # funding prints since a date, one venue or all
+vike-data md funding-now BTC --json                                   # every venue now (no symbol: the arb ranking)
+vike-data md carry --costs fees_slippage --horizon 48 --json          # gross_apr vs net_apr after costs, break-even hours
+```
+
+For whether an arb pays after fees, use `vike-perp-carry`.
+
 ## Venue comparison (one symbol)
 
 Run B, normalise, then report:
@@ -81,5 +93,6 @@ A funding arb at 0.4–1% daily is real. Anything much higher on a liquid pair i
 ## Pairs well with
 
 - `vike-perp-overview` for cross-venue price gaps, open interest, long/short and the market snapshot
+- `vike-perp-carry` for the arb's net APR after fees and slippage, and the funding history of each leg
 - `vike-perp-crowding` to put a funding number next to open interest and positioning; `vike-hl-asset-briefing` for one Hyperliquid symbol
 - `vike-hl-top-traders` to see how Hyperliquid's best traders are doing

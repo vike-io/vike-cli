@@ -1,3 +1,4 @@
+import { URL } from 'node:url';
 import { requireApiKey, getEndpoint } from './auth.js';
 import { readPackageVersion } from './util.js';
 
@@ -21,6 +22,22 @@ async function post(endpoint, apiKey, init) {
   }
 }
 
+// post() with a deadline on the response headers; a failure says which, timeout or network.
+async function send(endpoint, apiKey, init, timeoutMs) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await post(endpoint, apiKey, { ...init, signal: ctrl.signal });
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      throw new Error(`Request timed out after ${timeoutMs}ms`);
+    }
+    throw new Error(`Network error: ${err.message}`);
+  } finally {
+    clearTimeout(t);
+  }
+}
+
 export async function callTool(toolName, args = {}, opts = {}) {
   const apiKey = opts.apiKey ?? requireApiKey();
   const endpoint = opts.endpoint ?? getEndpoint();
@@ -31,29 +48,15 @@ export async function callTool(toolName, args = {}, opts = {}) {
   const body = `${envelope.slice(0, -1)},"params":{"name":${JSON.stringify(toolName)},`
     + `"arguments":${opts.argsText ?? JSON.stringify(args)}}}`;
 
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), timeoutMs);
-
-  let resp;
-  try {
-    resp = await post(endpoint, apiKey, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-API-KEY': apiKey,
-        'User-Agent': USER_AGENT,
-      },
-      body,
-      signal: ctrl.signal,
-    });
-  } catch (err) {
-    if (err.name === 'AbortError') {
-      throw new Error(`Request timed out after ${timeoutMs}ms`);
-    }
-    throw new Error(`Network error: ${err.message}`);
-  } finally {
-    clearTimeout(t);
-  }
+  const resp = await send(endpoint, apiKey, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-API-KEY': apiKey,
+      'User-Agent': USER_AGENT,
+    },
+    body,
+  }, timeoutMs);
 
   const text = await resp.text();
   let json;
@@ -77,6 +80,30 @@ export async function callTool(toolName, args = {}, opts = {}) {
   if (!content) return json.result;
   // raw: the tool's text as sent, so integers above 2^53 survive.
   return opts.raw ? content : parsed;
+}
+
+// GET one REST route (`/v1/...`) on the MCP endpoint's origin with the same key; an unset param is not sent.
+export async function getRest(path, params = {}, opts = {}) {
+  const apiKey = opts.apiKey ?? requireApiKey();
+  const url = new URL(path, opts.endpoint ?? getEndpoint());
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined) url.searchParams.set(k, v);
+  }
+  const resp = await send(url.href, apiKey, {
+    headers: { 'X-API-KEY': apiKey, 'User-Agent': USER_AGENT },
+  }, opts.timeoutMs ?? 60_000);
+
+  const text = await resp.text();
+  let json;
+  try { json = JSON.parse(text); } catch {
+    throw new Error(`Bad response (HTTP ${resp.status}): ${text.slice(0, 200)}`);
+  }
+  if (!resp.ok) {
+    // 429 {"error": {"message"}}, 422 {"error": "<readable>"}, any other refusal {"detail": ...}
+    const e = json?.error?.message ?? json?.error ?? json?.detail ?? text.slice(0, 200);
+    throw new Error(`HTTP ${resp.status}: ${typeof e === 'string' ? e : JSON.stringify(e)}`);
+  }
+  return json;
 }
 
 export async function listTools(opts = {}) {

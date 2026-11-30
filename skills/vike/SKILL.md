@@ -97,6 +97,7 @@ Pick by the question, then read the named skill for the recipe and the traps. If
 | Label many addresses (up to 100) | `vike-data wallet batch` / `wallet_batch_labels` | `vike-wallet-batch` |
 | Why is this wallet labelled X (sources) | `vike-data labels <address>` / `wallet_label_provenance` | `vike-wallet-label-provenance` |
 | Funding rates, funding arb, one symbol across venues | `vike-data perp funding` / `perp_funding` | `vike-perp-funding` |
+| Funding carry after fees and slippage (net APR, break-even); funding history of one symbol | `vike-data md carry`, `md funding <symbol>` (REST `/v1/marketdata`) | `vike-perp-carry` |
 | Cross-venue price spread, "perp market overview"; CEX open interest or long/short of one symbol | `vike-data perp spreads` + `perp funding` + `perp top-traders`; `call perp_open_interest`, `call perp_long_short` | `vike-perp-overview` |
 | Is X crowded: funding, open interest net of price, long/short per venue | `perp funding` + `call perp_open_interest` + `call perp_long_short` + `candles hl` | `vike-perp-crowding` |
 | Top Hyperliquid traders; the full leaderboard | `vike-data perp top-traders` / `hl_perp_top_traders`; `vike-data hl leaderboard` | `vike-hl-top-traders` |
@@ -210,6 +211,8 @@ Chains: every token and wallet tool takes `chain` = `ethereum` | `bsc` | `base` 
 | `perp_long_short` (`call`) | `long_share`, `short_share` (fractions), `long_short_ratio` per venue, each with its `basis` (what the venue counts); about 40 major symbols |
 
 These two have no command: `vike-data call perp_open_interest --args '{"symbol":"BTC","hours":24}'`. None returns mark prices or bid/ask per venue. "Spread" here is perp vs perp across venues, not spot vs perp.
+
+The REST API `/v1/marketdata` serves the same venues through `vike-data md` (one GET each, not MCP; `--json` is the route's body): `md funding <symbol>` (funding history, `--exchange`, `--start`, `--end`, `--limit`), `md funding-now [symbol]`, `md spreads`, `md oi <symbol>`, `md long-short <symbol>`, and `md carry` (funding carry with `gross_apr`, `net_apr` after `--costs none|fees|fees_slippage` over `--horizon` hours, `fees_usd`, break-even hours; `vike-perp-carry`). Its rows are not shaped like the MCP tools' above: read them from `--json`.
 
 ### Hyperliquid
 | Tool | Returns |
