@@ -46,7 +46,30 @@ What the funding-leg fields mean:
 
 - **`capped: true`** means that leg's rate sits at its venue's published cap or floor. The real pressure may be larger, and the rate can stay pinned there. `null` means the venue publishes no cap.
 - **`interval_src`** says where `interval_h` comes from: `venue` (the venue publishes it for the symbol), `fixed` (the venue settles hourly for every market) or `default` (nothing published, 8 h assumed). Treat a `default` leg's `rate_8h` and `apr` as an estimate.
-- In the table view (no `--json`), a capped rate prints as `0.002 capped` and the interval as published, e.g. `4h`, or `8h assumed` for `default`. `--json` keeps the raw `capped` and `interval_src` fields.
+- **`market_status`** on a perp leg is `delisting` (the venue has set a date, `delist_ts` in unix seconds) or `reduce_only` (it takes only orders that close or reduce a position). It is `null` while the market trades normally and on a spot leg. Never present a row with such a leg as a trade: the position can be force-closed or cannot be opened.
+- In the table view (no `--json`):
+  - a capped rate prints as `0.002 capped`;
+  - the interval prints as published, e.g. `4h`, or `8h assumed` for `default`;
+  - a leg's venue with a status prints as `binance (delisting 2026-12-08)` or `bybit (reduce_only)`.
+
+  `--json` keeps the raw `capped`, `interval_src`, `market_status` and `delist_ts` fields.
+
+## Dated futures: the cash-and-carry basis
+
+```bash
+vike-data md basis BTC --json                    # every live dated BTC future, highest apr first; basis against the index
+vike-data md basis ETH --ref spot --sort expiry --json
+```
+
+Each row in `futures` describes one contract:
+- `exchange`, `instrument`, `expiry` (unix seconds), `days_to_expiry`, `type` (`linear` or `inverse`) with `contract_size`;
+- `price` and `price_src` (book mid, else mark, else last);
+- `index_price`, `spot_price`, `perp_price` and `ref_price` (the one `--ref` picks);
+- `basis` = (price - ref_price) / ref_price, a fraction;
+- `apr` = basis x 365 / days_to_expiry, the yield of buying the underlying and selling the future to expiry, before fees. It is `null` under 2 days;
+- `vol_24h_usd` and `oi_usd`.
+
+Covers binance (USDT-M), bybit, okx, deribit, gate and kraken; not Binance COIN-M. Unlike a funding carry, this yield is locked in at entry if held to expiry. A short horizon still inflates the APR, so quote `basis` next to it.
 
 How to read it:
 

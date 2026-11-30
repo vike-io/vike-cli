@@ -1,4 +1,5 @@
 import { addTool } from './tool-command.js';
+import { fmtNum } from '../format.js';
 
 // Each subcommand is one GET of the REST namespace /v1/marketdata (not an MCP tool): the flags are
 // exactly its query parameters (the server refuses any other with a 400), and --json prints the
@@ -7,7 +8,7 @@ export function registerMarketdata(program) {
   const cmd = program
     .command('marketdata')
     .alias('md')
-    .description('CEX perp market data from the REST API /v1/marketdata: funding history and now, spreads, open interest, long/short, liquidations, carry screener');
+    .description('CEX derivatives market data from the REST API /v1/marketdata: funding history, now and OI-weighted, spreads and their history, open interest, long/short, liquidations, carry screener, dated-futures basis');
 
   const P = '/v1/marketdata/perp';
   const EXCHANGE = ['--exchange <venue>', 'Only this venue, lower case (e.g. binance); omit for every venue'];
@@ -28,14 +29,40 @@ export function registerMarketdata(program) {
   addTool(cmd, 'funding-now [symbol]', {
     path: `${P}/funding/current`,
     args: ['symbol'],
-    desc: 'Current funding rate of one symbol on each venue; without a symbol, the top 5 cross-venue funding-arbitrage pairs. A rate at its venue\'s cap or floor is marked "capped"',
+    desc: 'Current funding of one symbol on each venue (with 7/30-day average APR, 1/7/30-day sums, oi_usd); without a symbol, the top 5 cross-venue funding-arbitrage pairs (with age, 7-day stability, 7/30-day average spread). Marks a capped rate and a delisting or reduce-only venue',
     human: (r) => (Array.isArray(r) ? r.map(markLegs) : r),
+  });
+
+  addTool(cmd, 'funding-oi [symbol]', {
+    path: `${P}/funding/oi-weighted`,
+    args: ['symbol'],
+    desc: 'Each coin\'s current funding averaged across venues by open interest (rate_8h, apr, oi_usd, venues), largest open interest first; a symbol for one coin',
+    options: [['--limit <n>', 'Coins, 1-500 (default 50)']],
+    human: rowsOr('rows'),
   });
 
   addTool(cmd, 'spreads [symbol]', {
     path: `${P}/spreads`,
     args: ['symbol'],
-    desc: 'The 10 widest cross-venue price gaps (>= 0.5%): buy on one venue, sell the dearer perp; a symbol filters those 10',
+    desc: 'The 10 widest cross-venue price gaps (>= 0.5%): buy on one venue, sell the dearer perp; a symbol filters those 10. Marks a delisting or reduce-only venue',
+    human: (r) => (Array.isArray(r) ? r.map(markLegs) : r),
+  });
+
+  addTool(cmd, 'spreads-history <symbol>', {
+    path: `${P}/spreads/history`,
+    args: ['symbol'],
+    desc: 'Price of leg A over leg B per bucket, in bps ((A / B - 1) x 10,000), since 2026-05-30: open, close, avg, high/low bounds, samples, bid-ask width',
+    options: [
+      ['--a <venue>', 'Leg A\'s venue, lower case (e.g. binance)', true],
+      ['--b <venue>', 'Leg B\'s venue, lower case (e.g. okx)', true],
+      ['--market-a <m>', 'perp (default) | spot'],
+      ['--market-b <m>', 'perp (default) | spot'],
+      ['--interval <i>', '1h (default) | 4h | 1d; 4h and 1d buckets start at 00:00 UTC'],
+      ['--start <time>', 'From this time, inclusive: ISO-8601 or unix seconds, floored to the interval (default: 7 days before --end)'],
+      ['--end <time>', 'Before this time, exclusive; same forms (default: now)'],
+    ],
+    names: { a: 'exchange_a', b: 'exchange_b' },
+    human: rowsOr('rows'),
   });
 
   addTool(cmd, 'oi <symbol>', {
@@ -68,7 +95,7 @@ export function registerMarketdata(program) {
 
   addTool(cmd, 'carry', {
     path: `${P}/carry`,
-    desc: 'Carry screener: long one leg, short the other on another venue; price gap plus funding over the horizon as gross_apr and net_apr (fractions), fees_usd, breakeven_h. A rate at its venue\'s cap or floor is marked "capped"',
+    desc: 'Carry screener: long one leg, short the other on another venue; price gap plus funding over the horizon as gross_apr and net_apr (fractions), fees_usd, breakeven_h. Marks a capped rate and a delisting or reduce-only venue',
     options: [
       ['--legs <l>', 'all (default) | perp_perp (a perp on each venue) | perp_spot (spot bought, a perp shorted)'],
       ['--direction <d>', 'funding (default: long the lower funding rate, short the higher) | convergence (long the cheaper price, short the dearer)'],
@@ -83,20 +110,46 @@ export function registerMarketdata(program) {
     names: { horizon: 'horizon_h' },
     human: (r) => (Array.isArray(r?.rows) ? r.rows.map(markLegs) : r),
   });
+
+  addTool(cmd, 'basis [symbol]', {
+    path: '/v1/marketdata/futures/basis',
+    args: ['symbol'],
+    desc: 'Dated futures (quarterly, monthly, weekly) on binance, bybit, okx, deribit, gate and kraken: basis against --ref and apr, the cash-and-carry yield to expiry before fees',
+    options: [
+      ['--exchange <venue>', 'Only this venue: binance, bybit, okx, deribit, gate or kraken; omit for every venue'],
+      ['--ref <r>', 'What the basis is measured against: index (default, the index the contract settles on) | spot | perp (the same venue\'s)'],
+      ['--sort <s>', 'apr (default, highest first) | expiry (soonest first)'],
+      ['--limit <n>', 'Rows, 1-5000 (default 500)'],
+    ],
+    human: rowsOr('futures'),
+  });
 }
 
-// Table view of a funding leg: "capped" after a rate at the venue's published cap or floor, and the
-// interval as published ("8h assumed" when the venue publishes none). --json keeps the raw fields.
+// Table view of the rows under `key`; with none, the whole answer, so its `note` shows.
+const rowsOr = (key) => (r) => (r?.[key]?.length ? r[key] : r);
+
+// Table view of a leg: "capped" after a rate at the venue's published cap or floor, the interval as
+// published ("8h assumed" when the venue publishes none), and the venue's market status after its name
+// ("binance (delisting 2026-12-05)", "bybit (reduce_only)"). --json keeps the raw fields.
 export function markLegs(row) {
   const out = { ...row };
-  for (const p of ['', 'long_', 'short_']) {
+  for (const p of ['', 'long_', 'short_', 'buy_', 'sell_']) {
     const rate = [`${p}funding_rate`, `${p}daily_pct`].find((k) => k in out);
-    if (out[`${p}capped`] === true && rate) out[rate] = `${out[rate]} capped`;
+    if (out[`${p}capped`] === true && rate) out[rate] = `${typeof out[rate] === 'number' ? fmtNum(out[rate]) : out[rate]} capped`;
     delete out[`${p}capped`];
     if (`${p}interval_src` in out) {
       const h = out[`${p}interval_h`];
       out[`${p}interval_h`] = h == null ? null : `${h}h${out[`${p}interval_src`] === 'default' ? ' assumed' : ''}`;
       delete out[`${p}interval_src`];
+    }
+    const venue = [`${p}exchange`, `${p}venue`].find((k) => k in out);
+    if (venue && (`${p}market_status` in out || `${p}delist_ts` in out)) {
+      const status = out[`${p}market_status`];
+      const ts = out[`${p}delist_ts`];
+      const date = ts ? new Date(ts * 1000).toISOString().slice(0, 10) : null;
+      if (status || date) out[venue] = `${out[venue]} (${[status ?? 'delisting', date].filter(Boolean).join(' ')})`;
+      delete out[`${p}market_status`];
+      delete out[`${p}delist_ts`];
     }
   }
   return out;

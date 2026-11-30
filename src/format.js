@@ -59,14 +59,18 @@ function printTable(rows) {
   }
 }
 
+// A number in a table cell (never JSON): K/M/B from a thousand up, else at most 6 significant digits with the
+// float noise gone (0.10950000000000001 -> 0.1095; 0.0000259 stays 0.0000259, an integer stays whole).
+export function fmtNum(v) {
+  if (Math.abs(v) >= 1e9) return (v / 1e9).toFixed(2) + 'B';
+  if (Math.abs(v) >= 1e6) return (v / 1e6).toFixed(2) + 'M';
+  if (Math.abs(v) >= 1e3) return (v / 1e3).toFixed(2) + 'K';
+  return Number.isInteger(v) ? String(v) : String(Number(v.toPrecision(6)));
+}
+
 function fmt(v) {
   if (v === null || v === undefined) return '';
-  if (typeof v === 'number') {
-    if (Math.abs(v) >= 1e9) return (v / 1e9).toFixed(2) + 'B';
-    if (Math.abs(v) >= 1e6) return (v / 1e6).toFixed(2) + 'M';
-    if (Math.abs(v) >= 1e3) return (v / 1e3).toFixed(2) + 'K';
-    return String(v);
-  }
+  if (typeof v === 'number') return fmtNum(v);
   if (typeof v === 'object') return JSON.stringify(v);
   const s = String(v);
   return s.length > 80 ? s.slice(0, 77) + '...' : s;

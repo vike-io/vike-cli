@@ -7,10 +7,11 @@ import { emit, emitError, isJsonMode } from '../format.js';
 // (--from-ms -> from_ms), or the name `names` gives it, and an unset flag is not sent: a view-based
 // tool refuses a parameter its view does not take, and the server's defaults stay the defaults.
 // Values go as typed; the server casts them and names the fix when one is wrong. `human` reshapes the
-// answer for the table only; --json and a pipe get it as served.
+// answer for the table only; --json and a pipe get it as served. An option whose third element is true
+// is required (commander refuses the call without it).
 export function addTool(group, spec, { tool, path, desc, args = [], options = [], names = {}, human }) {
   const cmd = group.command(spec).description(desc);
-  for (const [flags, text] of options) cmd.option(flags, text);
+  for (const [flags, text, required] of options) cmd[required ? 'requiredOption' : 'option'](flags, text);
   cmd.option('--json', 'Emit JSON');
   cmd.action(async (...received) => {
     received.pop(); // the Command
