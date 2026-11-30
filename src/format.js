@@ -50,12 +50,12 @@ function printTable(rows) {
       if (!seen.has(k)) { seen.add(k); cols.push(k); }
     }
   }
-  const widths = cols.map((c) => Math.min(40, Math.max(c.length, ...rows.map((r) => fmt(r?.[c]).length))));
+  const widths = cols.map((c) => Math.min(40, Math.max(c.length, ...rows.map((r) => fmt(r?.[c], c).length))));
   const sep = '  ';
   console.log(cols.map((c, i) => c.padEnd(widths[i])).join(sep));
   console.log(widths.map((w) => '-'.repeat(w)).join(sep));
   for (const row of rows) {
-    console.log(cols.map((c, i) => fmt(row?.[c]).padEnd(widths[i])).join(sep));
+    console.log(cols.map((c, i) => fmt(row?.[c], c).padEnd(widths[i])).join(sep));
   }
 }
 
@@ -68,9 +68,26 @@ export function fmtNum(v) {
   return Number.isInteger(v) ? String(v) : String(Number(v.toPrecision(6)));
 }
 
-function fmt(v) {
+// A column that holds a point in time, told by its NAME (never by the size of the number): ts, time, timestamp,
+// expiry, as_of, since, until, ts_ms / from_ms / to_ms / since_ms / time_ms, block / chain / open / close _time,
+// and any *_ts, *_at, *_since, *_until (with an optional _ms). Not *_time in general (revenue_all_time is dollars),
+// not *_ms in general (ping_ms is a duration), not days_to_expiry.
+const TIME_FIELD = /^(ts|time|timestamp|expiry|as_of|since|until|(ts|time|from|to|since)_ms|(block|chain|open|close)_time)$|_(ts|at|since|until)(_ms)?$/;
+
+// An epoch number in a table cell as UTC: "2026-12-01 08:00 UTC", seconds shown when not :00. Seconds or
+// milliseconds by size, because one name carries either (next_ts is ms on funding/current, next_funding_ts
+// seconds on carry); 0 is "none"; anything that is not a date between 1990 and 2100 prints as a number.
+export function fmtTime(v) {
+  if (v === 0) return '';
+  const ms = Math.abs(v) >= 1e11 ? v : v * 1000;
+  if (!(ms >= 631152000000 && ms < 4102444800000)) return fmtNum(v);
+  const s = new Date(ms).toISOString();
+  return `${s.slice(0, 10)} ${s.slice(11, s.slice(17, 23) === '00.000' ? 16 : 19)} UTC`;
+}
+
+function fmt(v, key = '') {
   if (v === null || v === undefined) return '';
-  if (typeof v === 'number') return fmtNum(v);
+  if (typeof v === 'number') return TIME_FIELD.test(key) ? fmtTime(v) : fmtNum(v);
   if (typeof v === 'object') return JSON.stringify(v);
   const s = String(v);
   return s.length > 80 ? s.slice(0, 77) + '...' : s;
