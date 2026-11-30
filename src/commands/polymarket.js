@@ -156,7 +156,7 @@ export function registerPolymarket(program) {
 
   addTool(cmd, 'archive', {
     tool: 'polymarket_archive',
-    desc: 'Index of the Parquet L2 archive, or a 7-day download link for one file (--view url)',
+    desc: 'Index of the Parquet L2 archive, or a 1-day download link for one file (--view url)',
     options: [
       ['--view <v>', 'datasets | url (default datasets)'],
       ['--stream <s>', 'book_events | trades | l1_quotes (required for url)'],
@@ -165,6 +165,7 @@ export function registerPolymarket(program) {
       ['--date-to <d>', 'datasets: last UTC day, inclusive'],
       ['--asset <a>', 'Family files only, e.g. btc (with --tenor)'],
       ['--tenor <t>', 'Family files only, e.g. 5m (with --asset)'],
+      ['--category <c>', 'A category folder, e.g. sports, crypto, finance: alone = its markets outside the up/down series; datasets also lists its series'],
       ['--limit <n>', 'datasets: files per page (default 50)'],
       ['--offset <n>', 'datasets: skip this many files'],
     ],
