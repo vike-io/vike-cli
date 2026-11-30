@@ -7,7 +7,7 @@ export function registerMarketdata(program) {
   const cmd = program
     .command('marketdata')
     .alias('md')
-    .description('CEX perp market data from the REST API /v1/marketdata: funding history and now, spreads, open interest, long/short, carry screener');
+    .description('CEX perp market data from the REST API /v1/marketdata: funding history and now, spreads, open interest, long/short, liquidations, carry screener');
 
   const P = '/v1/marketdata/perp';
   const EXCHANGE = ['--exchange <venue>', 'Only this venue, lower case (e.g. binance); omit for every venue'];
@@ -49,6 +49,20 @@ export function registerMarketdata(program) {
     args: ['symbol'],
     desc: 'Long/short split of one perp symbol on each venue; each venue counts something different (basis): compare a venue with itself',
     options: [EXCHANGE, HOURS],
+  });
+
+  addTool(cmd, 'liquidations [symbol]', {
+    path: `${P}/liquidations`,
+    args: ['symbol'],
+    desc: 'Forced liquidations on CEX perps, newest first, one row each (side = the liquidated position) or long/short totals per --interval bucket; binance and aster undercount (see coverage)',
+    options: [
+      ['--exchange <venue>', 'Only this venue: binance, bybit, okx, deribit or aster; omit for every venue'],
+      ['--side <s>', 'long | short: only liquidations of this position side'],
+      ['--start <time>', 'From this time, inclusive: ISO-8601 or unix seconds'],
+      ['--end <time>', 'Before this time, exclusive; same forms as --start'],
+      ['--interval <i>', '1m | 5m | 15m | 1h | 4h | 1d: long and short totals per UTC bucket instead of one row each'],
+      ['--limit <n>', 'Rows or buckets, 1-5000 (default 500)'],
+    ],
   });
 
   addTool(cmd, 'carry', {
