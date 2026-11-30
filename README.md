@@ -167,8 +167,9 @@ data and full datasets may not, and commercial use needs a written agreement. Pl
 [Pricing](https://vike.io/pricing); an API key: [API](https://vike.io/data/api).
 
 Output is a table on a terminal and JSON with `--json` or whenever stdout is piped. The table rounds numbers
-below a thousand to 6 significant digits and shortens larger ones to K/M/B; JSON carries every value exactly as
-served. A tool that refuses its input exits 1 in every mode:
+below a thousand to 6 significant digits and shortens larger ones to K/M/B. It prints time columns (`ts`, `time`,
+`expiry`, `as_of`, `*_ts`, `*_at`, ..., known by name) as UTC, e.g. `2026-12-01 08:00 UTC`. JSON carries every
+value exactly as served. A tool that refuses its input exits 1 in every mode:
 
 ```bash
 vike-data token search BTC --json | jq '.'
