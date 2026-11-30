@@ -8,7 +8,7 @@ import { describe, it, expect } from 'vitest';
 
 const EXPECTED_TOP_LEVEL = [
   'token', 'wallet', 'perp', 'alerts',
-  'polymarket', 'predictfun', 'candles', 'labels',
+  'polymarket', 'predictfun', 'marketdata', 'candles', 'labels',
   'init', 'install', 'doctor', 'schema', 'login', 'logout', 'whoami',
   'hl', 'stream', 'call', 'search',
 ];
@@ -24,6 +24,7 @@ const EXPECTED_SUBCMDS = {
                'market-stats', 'settlement', 'settlements', 'chainlink-prices', 'archive', 'leaderboard'],
   predictfun: ['overview', 'markets', 'market', 'orderbook', 'market-trades', 'wallet', 'wallet-trades', 'wallet-flows',
                'leaderboard'],
+  marketdata: ['funding', 'funding-now', 'spreads', 'oi', 'long-short', 'liquidations', 'carry'],
   candles: ['hl', 'polymarket'],
   hl: ['cohort-metrics', 'segments', 'wallet', 'wallet-activity', 'leaderboard', 'liquidations',
        'market', 'builders', 'vaults', 'vault', 'orders', 'twaps', 'ledger', 'leverage-changes',
@@ -71,6 +72,7 @@ async function loadAllRegisters() {
     registerAlerts: (await import('../src/commands/alerts.js')).registerAlerts,
     registerPolymarket: (await import('../src/commands/polymarket.js')).registerPolymarket,
     registerPredictfun: (await import('../src/commands/predictfun.js')).registerPredictfun,
+    registerMarketdata: (await import('../src/commands/md.js')).registerMarketdata,
     registerLabels: (await import('../src/commands/labels.js')).registerLabels,
     registerCandles: (await import('../src/commands/candles.js')).registerCandles,
     registerInit: (await import('../src/commands/init.js')).registerInit,

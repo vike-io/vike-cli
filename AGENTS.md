@@ -28,6 +28,7 @@ src/
     token.js            # token search|transfers|screener|holders
     wallet.js           # wallet summary|discover|... (one per wallet_* tool)
     perp.js             # perp funding|spreads|top-traders|find-position
+    md.js               # marketdata (md): one GET each of the REST routes /v1/marketdata/perp/*
     hl.js               # hl <tool> --view: the Hyperliquid view tools
     candles.js          # candles hl|polymarket (Hyperliquid + Polymarket OHLCV)
     alerts.js           # alerts CRUD + channels + events + webhook tools
@@ -43,7 +44,7 @@ skills/
 ## When adding a new command
 
 1. Pick or create the right file under `src/commands/`. Group by domain.
-2. Use `callTool('<mcp_tool_name>', { ... })` from `mcp-client.js`, or `addTool()` from `commands/tool-command.js` when the flags map 1:1 to the tool's parameters. Don't write a fresh HTTP client.
+2. Use `callTool('<mcp_tool_name>', { ... })` from `mcp-client.js`, or `addTool()` from `commands/tool-command.js` when the flags map 1:1 to the tool's parameters (`addTool(..., { path: '/v1/...' })` for a REST route, through `getRest()`). Don't write a fresh HTTP client.
 3. Wrap user-input arrays/strings — the MCP server already does defensive coercion, but the CLI should be readable.
 4. Add `--json` flag (use `emit(result, opts)` from `format.js`). Pipe detection is automatic.
 5. Add a `SKILL.md` under `skills/vike-<command>/` describing when to use it. Follow the existing structure: frontmatter → command → examples → reading tips → anti-patterns → pairs-well-with.

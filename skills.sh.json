@@ -48,11 +48,12 @@
     },
     {
       "title": "CEX perps",
-      "description": "Funding-rate arb and per-symbol venue comparison, cross-venue perp price gaps, open interest and long/short lean per venue, and a crowding read that nets open interest against price.",
+      "description": "Funding-rate arb and per-symbol venue comparison, cross-venue perp price gaps, open interest and long/short lean per venue, a crowding read that nets open interest against price, and funding carry after costs with the funding history.",
       "skills": [
         "vike-perp-funding",
         "vike-perp-overview",
-        "vike-perp-crowding"
+        "vike-perp-crowding",
+        "vike-perp-carry"
       ]
     },
     {

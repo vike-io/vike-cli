@@ -6,7 +6,7 @@ allowed-tools: Bash(vike-data:*)
 
 # vike-perp-crowding
 
-Three lenses on one symbol, about 6 credits. No lens has a validated threshold: judge each against the symbol's OWN last week and report what agrees, never a score. Base asset only (`BTC`, not `BTCUSDT`). Open interest and long/short have no command of their own: they are `vike-data call`.
+Three lenses on one symbol, about 6 credits. No lens has a validated threshold: judge each against the symbol's OWN last week and report what agrees, never a score. Base asset only (`BTC`, not `BTCUSDT`). Open interest and long/short are `vike-data md oi` and `md long-short` (REST `/v1/marketdata`, the same answer as the MCP tools `perp_open_interest` and `perp_long_short`).
 
 ## Chain
 
@@ -14,13 +14,13 @@ Three lenses on one symbol, about 6 credits. No lens has a validated threshold: 
 S=BTC
 vike-data perp funding --symbol $S --json                                   # funding on every venue now
 vike-data hl market --view hourly --symbols $S --days 7 --json              # Hyperliquid funding, open interest and close per hour
-vike-data call perp_open_interest --args '{"symbol":"BTC","hours":168}'     # hourly oi_usd per venue
-vike-data call perp_long_short --args '{"symbol":"BTC","hours":168}'        # hourly long_short_ratio per venue, with `basis`
+vike-data md oi $S --hours 168 --json                                       # hourly oi_usd per venue
+vike-data md long-short $S --hours 168 --json                               # hourly long_short_ratio per venue, with `basis`
 vike-data candles hl $S --interval 1h --limit 169 --json                    # price over the same hours, to net it out of OI
 vike-data hl cohort-metrics $S --axis size --hours 1 --json                 # optional: whales on Hyperliquid
 ```
 
-Without `hours` both `call`s return the newest print per venue; `"exchange":"binance"` narrows to one venue.
+Without `--hours` both return the newest print per venue; `--exchange binance` narrows to one venue.
 
 ## Lens 1: funding
 

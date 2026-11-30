@@ -15,7 +15,7 @@ S=ETH
 vike-data candles hl $S --interval 1h --limit 24 --json            # price: 24 hourly bars
 vike-data hl market --view hourly --symbols $S --days 7 --json     # Hyperliquid close, open interest, funding rate, premium per hour
 vike-data perp funding --symbol $S --json                          # funding on every venue now (normalise it yourself)
-vike-data call perp_open_interest --args '{"symbol":"ETH"}'        # open interest per venue, USD notional (no command of its own)
+vike-data md oi ETH --json                                         # open interest per venue, USD notional
 vike-data hl cohort-metrics $S --axis size --hours 1 --json        # whales' long/short
 vike-data hl cohort-metrics $S --axis pnl  --hours 1 --json        # profitable vs losing wallets
 vike-data hl liquidations --view heatmap --symbol $S --bins 20 --json   # where liquidations would cluster

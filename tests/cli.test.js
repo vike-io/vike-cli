@@ -28,6 +28,8 @@ describe('cli --help', () => {
     ['perp'],
     ['alerts'],
     ['polymarket'],
+    ['md'],
+    ['md', 'carry'],
     ['candles'],
     ['candles', 'hl', 'BTC'],
     ['candles', 'polymarket', '123'],

@@ -12,8 +12,8 @@ About 15 credits for all four sections; run only the ones the user wants and say
 
 ```bash
 vike-data perp funding --json &                                    # top cross-venue funding arbs (daily %, spread >= 0.3%)
-vike-data call perp_open_interest --args '{"symbol":"BTC"}' &      # repeat for ETH; oi_usd is USD notional
-vike-data call perp_long_short --args '{"symbol":"BTC"}' &         # repeat for ETH; read each venue's `basis`
+vike-data md oi BTC --json &                                      # repeat for ETH; oi_usd is USD notional
+vike-data md long-short BTC --json &                              # repeat for ETH; read each venue's `basis`
 wait
 ```
 
