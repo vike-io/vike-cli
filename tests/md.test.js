@@ -5,7 +5,7 @@
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { Command } from 'commander';
-import { registerMarketdata } from '../src/commands/md.js';
+import { registerMarketdata, markLegs } from '../src/commands/md.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -51,11 +51,11 @@ describe('md', () => {
       { symbol: 'BTC', exchange: 'bybit', side: 'long', start: '2026-11-30', end: '1796083200', interval: '1h',
         limit: '24' }],
     [['carry'], '/v1/marketdata/perp/carry', {}],
-    [['carry', '--costs', 'fees_slippage', '--fee-bps', '4', '--slippage-bps', '2', '--horizon', '48',
-      '--min-spread-pct', '0.1', '--sort', 'gross', '--limit', '20'],
+    [['carry', '--legs', 'perp_spot', '--direction', 'convergence', '--costs', 'fees_slippage', '--fee-bps', '4',
+      '--slippage-bps', '2', '--horizon', '48', '--min-spread-pct', '0.1', '--sort', 'gross', '--limit', '20'],
       '/v1/marketdata/perp/carry',
-      { costs: 'fees_slippage', fee_bps: '4', slippage_bps: '2', horizon_h: '48', min_spread_pct: '0.1',
-        sort: 'gross', limit: '20' }],
+      { legs: 'perp_spot', direction: 'convergence', costs: 'fees_slippage', fee_bps: '4', slippage_bps: '2',
+        horizon_h: '48', min_spread_pct: '0.1', sort: 'gross', limit: '20' }],
   ])('%j GETs %s', async (args, path, query) => {
     const { url, init, printed } = await run(args);
     expect(url.origin).toBe('https://mcp.invalid');
@@ -78,5 +78,30 @@ describe('md', () => {
     const { printed } = await run(['carry'], { status, body });
     expect(printed).toEqual({ error: message });
     expect(process.exitCode).toBe(1);
+  });
+});
+
+describe('markLegs (the table view; --json is untouched)', () => {
+  it('marks a capped rate and shows the interval as published, on both legs of a carry row', () => {
+    expect(markLegs({
+      symbol: 'X', long_venue: 'aster', long_market: 'perp', long_funding_rate: 0.002, long_interval_h: 4,
+      long_interval_src: 'venue', long_capped: true, short_venue: 'okx', short_market: 'spot',
+      short_funding_rate: null, short_interval_h: null, short_interval_src: null, short_capped: null, net_apr: 0.3,
+    })).toEqual({
+      symbol: 'X', long_venue: 'aster', long_market: 'perp', long_funding_rate: '0.002 capped', long_interval_h: '4h',
+      short_venue: 'okx', short_market: 'spot', short_funding_rate: null, short_interval_h: null, net_apr: 0.3,
+    });
+  });
+
+  it('says "assumed" for a default interval, and leaves an uncapped rate a number', () => {
+    expect(markLegs({ exchange: 'gate', funding_rate: 0.0001, interval_h: 8, interval_src: 'default', capped: false }))
+      .toEqual({ exchange: 'gate', funding_rate: 0.0001, interval_h: '8h assumed' });
+  });
+
+  it('marks the daily percent of an arbitrage row', () => {
+    expect(markLegs({ symbol: 'Y', long_daily_pct: -0.3, long_interval_h: 1, long_interval_src: 'fixed',
+      long_capped: true, short_daily_pct: 0.2, short_interval_h: 8, short_interval_src: 'venue', short_capped: false }))
+      .toEqual({ symbol: 'Y', long_daily_pct: '-0.3 capped', long_interval_h: '1h', short_daily_pct: 0.2,
+        short_interval_h: '8h' });
   });
 });

@@ -51,7 +51,11 @@ vike-data md funding-now BTC --json                                   # every ve
 vike-data md carry --costs fees_slippage --horizon 48 --json          # cross-venue pairs: gross_apr vs net_apr, breakeven_h
 ```
 
-`md funding` rows carry `rate` (one settlement), `interval_h`, `rate_8h` (the rate scaled to 8 hours, so 1h and 8h venues compare) and `apr` (a fraction: 0.11 = 11 % a year). `md funding-now BTC` rows carry `rate_8h` and `apr` too. Whether a pair pays after fees: `vike-perp-carry`.
+`md funding` rows carry `rate` (one settlement), `interval_h`, `rate_8h` (the rate scaled to 8 hours, so 1h and 8h venues compare) and `apr` (a fraction: 0.11 = 11 % a year). `md funding-now BTC` rows carry `rate_8h` and `apr` too. Arbitrage rows (no symbol) carry `long_`/`short_` versions of the last two fields below. Two more fields on each venue's rate:
+- `capped: true`: the rate sits at the venue's published cap or floor, so the real pressure may be larger. `null` means the venue publishes no cap.
+- `interval_src`: `venue` (published for the symbol), `fixed` (the venue settles hourly for every market) or `default` (nothing published, 8 h assumed, so `rate_8h` and `apr` are an estimate).
+
+The table view prints a capped rate as `0.0075 capped` and the interval as `4h`, or `8h assumed`. Whether a pair pays after fees: `vike-perp-carry`.
 
 ## Venue comparison (one symbol)
 

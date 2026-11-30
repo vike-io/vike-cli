@@ -28,7 +28,8 @@ export function registerMarketdata(program) {
   addTool(cmd, 'funding-now [symbol]', {
     path: `${P}/funding/current`,
     args: ['symbol'],
-    desc: 'Current funding rate of one symbol on each venue; without a symbol, the top 5 cross-venue funding-arbitrage pairs',
+    desc: 'Current funding rate of one symbol on each venue; without a symbol, the top 5 cross-venue funding-arbitrage pairs. A rate at its venue\'s cap or floor is marked "capped"',
+    human: (r) => (Array.isArray(r) ? r.map(markLegs) : r),
   });
 
   addTool(cmd, 'spreads [symbol]', {
@@ -67,16 +68,36 @@ export function registerMarketdata(program) {
 
   addTool(cmd, 'carry', {
     path: `${P}/carry`,
-    desc: 'Carry screener: long the cheaper perp, short the dearer one on another venue; gap plus funding over the horizon as gross_apr and net_apr (fractions), fees_usd, breakeven_h',
+    desc: 'Carry screener: long one leg, short the other on another venue; price gap plus funding over the horizon as gross_apr and net_apr (fractions), fees_usd, breakeven_h. A rate at its venue\'s cap or floor is marked "capped"',
     options: [
+      ['--legs <l>', 'all (default) | perp_perp (a perp on each venue) | perp_spot (spot bought, a perp shorted)'],
+      ['--direction <d>', 'funding (default: long the lower funding rate, short the higher) | convergence (long the cheaper price, short the dearer)'],
       ['--costs <c>', 'What net_apr subtracts: none | fees | fees_slippage (default)'],
       ['--fee-bps <bps>', 'Taker fee per fill for every venue, 0-100 (default: each venue\'s own); refused with --costs none'],
       ['--slippage-bps <bps>', 'Slippage per fill, 0-100 (default 2); only with --costs fees_slippage'],
       ['--horizon <hours>', 'Hours the pair is held, 1-720 (default 48); sent as horizon_h'],
-      ['--min-spread-pct <p>', 'Smallest price gap between the two legs, percent, 0-25 (default 2)'],
+      ['--min-spread-pct <p>', 'Smallest price gap between the two legs, percent, either sign, 0-25 (default 0)'],
       ['--sort <s>', 'net (default) | gross'],
       ['--limit <n>', 'Rows, 1-500 (default 50)'],
     ],
     names: { horizon: 'horizon_h' },
+    human: (r) => (Array.isArray(r?.rows) ? r.rows.map(markLegs) : r),
   });
+}
+
+// Table view of a funding leg: "capped" after a rate at the venue's published cap or floor, and the
+// interval as published ("8h assumed" when the venue publishes none). --json keeps the raw fields.
+export function markLegs(row) {
+  const out = { ...row };
+  for (const p of ['', 'long_', 'short_']) {
+    const rate = [`${p}funding_rate`, `${p}daily_pct`].find((k) => k in out);
+    if (out[`${p}capped`] === true && rate) out[rate] = `${out[rate]} capped`;
+    delete out[`${p}capped`];
+    if (`${p}interval_src` in out) {
+      const h = out[`${p}interval_h`];
+      out[`${p}interval_h`] = h == null ? null : `${h}h${out[`${p}interval_src`] === 'default' ? ' assumed' : ''}`;
+      delete out[`${p}interval_src`];
+    }
+  }
+  return out;
 }
