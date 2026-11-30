@@ -165,7 +165,7 @@ export function registerPolymarket(program) {
       ['--date-to <d>', 'datasets: last UTC day, inclusive'],
       ['--asset <a>', 'Family files only, e.g. btc (with --tenor)'],
       ['--tenor <t>', 'Family files only, e.g. 5m (with --asset)'],
-      ['--category <c>', 'Category files only, e.g. sports: the markets outside the up/down series (alone, without --asset/--tenor)'],
+      ['--category <c>', 'A category folder, e.g. sports, crypto, finance: alone = its markets outside the up/down series; datasets also lists its series'],
       ['--limit <n>', 'datasets: files per page (default 50)'],
       ['--offset <n>', 'datasets: skip this many files'],
     ],
