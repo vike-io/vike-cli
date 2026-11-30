@@ -159,6 +159,12 @@ exposes, with its parameters.
 | `vike-data call <tool>` | any MCP tool by name: `--args '{json}'` or `--args-file`, `--timeout`; prints the raw result | any |
 | setup | `init`, `login`, `logout`, `whoami`, `doctor`, `schema`, `install` | — |
 
+The `md` series (CEX perp market data, [vike.io/data/marketdata](https://vike.io/data/marketdata)): These series may
+be published (charts, tables, screenshots, aggregated results and up to 100 rows per publication) with the credit
+“© Vike (vike.io)”, under the same rules as the other sources: [Licensing](https://vike.io/data/licensing). Bulk
+data and full datasets may not, and commercial use needs a written agreement. Plans and limits:
+[Pricing](https://vike.io/pricing); an API key: [API](https://vike.io/data/api).
+
 Output is a table on a terminal and JSON with `--json` or whenever stdout is piped. A tool that refuses its input
 exits 1 in every mode:
 
@@ -242,9 +248,12 @@ The CLI is MIT, see [LICENSE](LICENSE). Everything you get from Vike through it 
 server, the CLI and the Parquet files) is covered by the [Terms of Service](https://vike.io/terms), section 7:
 
 - you can research and trade your own capital, keep the data on your own machine, run private backtests,
-  and publish charts, tables, screenshots, backtest and research results and up to 100 rows per publication
-  from on-chain, Hyperliquid, Polymarket and Predict.fun data, credited "© Vike (vike.io)";
-- you cannot publish bulk data or full datasets;
+  and publish charts, tables, screenshots, backtest and research results, and up to 100 rows per publication,
+  from our on-chain, Hyperliquid, Polymarket and Predict.fun data and our CEX derivatives market data (funding
+  rates, price spreads, open interest, long/short ratios and the carry screener, from the exchanges listed on
+  [vike.io/data/marketdata](https://vike.io/data/marketdata)), credited "© Vike (vike.io)";
+- you cannot publish bulk data or full datasets, or publish candles, trades, ticks or order books of exchanges
+  shown on the Service;
 - commercial use (signals or a service for others, use on behalf of a company, fund or prop firm, resale)
   needs a written agreement: info@vike.io.
 Details: [vike.io/data/licensing](https://vike.io/data/licensing).
