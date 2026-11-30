@@ -1,63 +1,67 @@
 import { addTool } from './tool-command.js';
 
 // Each subcommand is one GET of the REST namespace /v1/marketdata (not an MCP tool): the flags are
-// its query parameters, and --json prints the route's body as served.
+// exactly its query parameters (the server refuses any other with a 400), and --json prints the
+// route's body as served.
 export function registerMarketdata(program) {
   const cmd = program
     .command('marketdata')
     .alias('md')
-    .description('CEX perp market data from the REST API /v1/marketdata: funding history and now, spreads, open interest, long/short, funding carry');
+    .description('CEX perp market data from the REST API /v1/marketdata: funding history and now, spreads, open interest, long/short, carry screener');
 
   const P = '/v1/marketdata/perp';
   const EXCHANGE = ['--exchange <venue>', 'Only this venue, lower case (e.g. binance); omit for every venue'];
-  const LIMIT = ['--limit <n>', 'Rows to return'];
+  const HOURS = ['--hours <n>', '1-168: an hourly series, the last print in each UTC hour; omit for the newest print per venue'];
 
   addTool(cmd, 'funding <symbol>', {
     path: `${P}/funding`,
     args: ['symbol'],
-    desc: 'Funding-rate history of one perp symbol (e.g. BTC) on every venue, or one with --exchange',
+    desc: 'Funding-rate history of one perp symbol (e.g. BTC), newest first, every venue or one: rate, interval_h, rate_8h, apr, mark_price',
     options: [
       EXCHANGE,
-      ['--start <time>', 'From this time, UTC (e.g. 2026-11-01 or 2026-11-01T08:00:00)'],
-      ['--end <time>', 'Up to this time, UTC'],
-      LIMIT,
+      ['--start <time>', 'From this time, inclusive: ISO-8601 (2026-11-01, 2026-11-01T08:00:00Z) or unix seconds'],
+      ['--end <time>', 'Before this time, exclusive; same forms as --start'],
+      ['--limit <n>', 'Rows, 1-5000 (default 500)'],
     ],
   });
 
   addTool(cmd, 'funding-now [symbol]', {
     path: `${P}/funding/current`,
     args: ['symbol'],
-    desc: 'Current funding rate of one symbol on each venue; without a symbol, the cross-venue funding-arbitrage ranking',
+    desc: 'Current funding rate of one symbol on each venue; without a symbol, the top 5 cross-venue funding-arbitrage pairs',
   });
 
-  addTool(cmd, 'spreads', {
+  addTool(cmd, 'spreads [symbol]', {
     path: `${P}/spreads`,
-    desc: 'Current cross-venue perp price spreads (perp vs perp, buy on one venue, sell on another)',
+    args: ['symbol'],
+    desc: 'The 10 widest cross-venue price gaps (>= 0.5%): buy on one venue, sell the dearer perp; a symbol filters those 10',
   });
 
   addTool(cmd, 'oi <symbol>', {
     path: `${P}/oi`,
     args: ['symbol'],
-    desc: 'Open interest of one perp symbol on each venue',
+    desc: 'Open interest of one perp symbol on each venue, USD notional (stale_venues are never summed in)',
+    options: [EXCHANGE, HOURS],
   });
 
   addTool(cmd, 'long-short <symbol>', {
     path: `${P}/long-short`,
     args: ['symbol'],
-    desc: 'Long/short positioning of one perp symbol on each venue (venues count different things: compare a venue with itself)',
+    desc: 'Long/short split of one perp symbol on each venue; each venue counts something different (basis): compare a venue with itself',
+    options: [EXCHANGE, HOURS],
   });
 
   addTool(cmd, 'carry', {
     path: `${P}/carry`,
-    desc: 'Funding carry trades (long the low-funding venue, short the high one) with gross_apr, net_apr after costs, fees_usd and break-even hours',
+    desc: 'Carry screener: long the cheaper perp, short the dearer one on another venue; gap plus funding over the horizon as gross_apr and net_apr (fractions), fees_usd, breakeven_h',
     options: [
-      ['--costs <c>', 'none | fees | fees_slippage: what net_apr subtracts'],
-      ['--fee-bps <bps>', 'Fee per fill, basis points'],
-      ['--slippage-bps <bps>', 'Slippage per fill, basis points'],
-      ['--horizon <hours>', 'Holding period in hours that net_apr spreads the costs over (sent as horizon_h)'],
-      ['--min-spread-pct <p>', 'Minimum funding spread, percent'],
-      ['--sort <s>', 'net | gross'],
-      LIMIT,
+      ['--costs <c>', 'What net_apr subtracts: none | fees | fees_slippage (default)'],
+      ['--fee-bps <bps>', 'Taker fee per fill for every venue, 0-100 (default: each venue\'s own); refused with --costs none'],
+      ['--slippage-bps <bps>', 'Slippage per fill, 0-100 (default 2); only with --costs fees_slippage'],
+      ['--horizon <hours>', 'Hours the pair is held, 1-720 (default 48); sent as horizon_h'],
+      ['--min-spread-pct <p>', 'Smallest price gap between the two legs, percent, 0-25 (default 2)'],
+      ['--sort <s>', 'net (default) | gross'],
+      ['--limit <n>', 'Rows, 1-500 (default 50)'],
     ],
     names: { horizon: 'horizon_h' },
   });

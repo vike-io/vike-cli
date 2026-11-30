@@ -43,15 +43,15 @@ annualised_pct = daily_pct × 365
 
 ### C. History, and the arb after costs
 
-Both modes above are a snapshot. The REST API `/v1/marketdata` adds the past and the costs (`vike-data md`, one GET each; the rows are shaped by that route, so read them from `--json`):
+Both modes above are a snapshot. The REST API `/v1/marketdata` (`vike-data md`, one GET each) adds the history and the costs. `md funding-now` gives the same answer as `perp funding`.
 
 ```bash
-vike-data md funding BTC --exchange bybit --start 2026-11-23 --json   # funding prints since a date, one venue or all
-vike-data md funding-now BTC --json                                   # every venue now (no symbol: the arb ranking)
-vike-data md carry --costs fees_slippage --horizon 48 --json          # gross_apr vs net_apr after costs, break-even hours
+vike-data md funding BTC --exchange bybit --start 2026-11-23 --json   # settled funding since a date, newest first, one venue or all
+vike-data md funding-now BTC --json                                   # every venue now (no symbol: the top-5 arb list)
+vike-data md carry --costs fees_slippage --horizon 48 --json          # cross-venue pairs: gross_apr vs net_apr, breakeven_h
 ```
 
-For whether an arb pays after fees, use `vike-perp-carry`.
+`md funding` rows carry `rate` (one settlement), `interval_h`, `rate_8h` (the rate scaled to 8 hours, so 1h and 8h venues compare) and `apr` (a fraction: 0.11 = 11 % a year). `md funding-now BTC` rows carry `rate_8h` and `apr` too. Whether a pair pays after fees: `vike-perp-carry`.
 
 ## Venue comparison (one symbol)
 
@@ -93,6 +93,6 @@ A funding arb at 0.4–1% daily is real. Anything much higher on a liquid pair i
 ## Pairs well with
 
 - `vike-perp-overview` for cross-venue price gaps, open interest, long/short and the market snapshot
-- `vike-perp-carry` for the arb's net APR after fees and slippage, and the funding history of each leg
+- `vike-perp-carry` for a cross-venue pair's net APR after fees and slippage, and the funding history of each leg
 - `vike-perp-crowding` to put a funding number next to open interest and positioning; `vike-hl-asset-briefing` for one Hyperliquid symbol
 - `vike-hl-top-traders` to see how Hyperliquid's best traders are doing

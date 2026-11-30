@@ -10,18 +10,16 @@ One-shot market overview for perpetuals, plus the cross-venue price-gap, open-in
 
 ## Open interest and long/short (one symbol, per venue)
 
-These two tools have no command of their own; `vike-data call` prints their raw JSON (1 credit each):
+`vike-data md` reads them from the REST API `/v1/marketdata` (1 credit each; the same answer as the MCP tools `perp_open_interest` and `perp_long_short`):
 
 ```bash
-vike-data call perp_open_interest --args '{"symbol":"BTC"}'                                # newest print per venue
-vike-data call perp_open_interest --args '{"symbol":"BTC","exchange":"binance","hours":48}' # hourly series, 1-168
-vike-data call perp_long_short --args '{"symbol":"ETH"}'
-vike-data call perp_long_short --args '{"symbol":"ETH","exchange":"okx","hours":24}'
+vike-data md oi BTC --json                                # newest print per venue
+vike-data md oi BTC --exchange binance --hours 48 --json  # hourly series, 1-168
+vike-data md long-short ETH --json
+vike-data md long-short ETH --exchange okx --hours 24 --json
 ```
 
-Pass the base asset (`BTC`, not `BTCUSDT`); `exchange` is lower case.
-
-The REST API `/v1/marketdata` has commands for the same reads: `vike-data md oi BTC`, `md long-short BTC` and `md spreads` (one GET each, not MCP). Their rows are shaped by that route, not like the tools' fields below: read them from `--json`.
+Pass the base asset (`BTC`, not `BTCUSDT`); `--exchange` is lower case.
 
 - **`oi_usd` is USD notional** (open contracts x mark price when polled): not a contract count, so venues add up, and it moves with price even when no position opens or closes. Venues: aster, binance, bitget, bybit, hyperliquid, kucoin, okx. A venue silent for over an hour is under `stale_venues` and NOT in `venues`: never add it into a total.
 - **`long_share` / `short_share` are fractions of 1**; `long_short_ratio` = long / short, above 1 = long-heavy. **Each venue counts something different, named in the row's `basis`**: binance top traders by positions; okx and gate top traders by accounts; bybit all accounts. Never average across venues; compare a venue with its own history.
@@ -33,6 +31,7 @@ The REST API `/v1/marketdata` has commands for the same reads: `vike-data md oi 
 ```bash
 vike-data perp spreads --json                 # up to 10 symbols with a cross-venue price gap >= 0.5%
 vike-data perp spreads --symbol BTC --json    # the same list, filtered to one symbol
+vike-data md spreads --json                   # the same answer from the REST API /v1/marketdata
 ```
 
 Rows: `symbol`, `buy_exchange`, `buy_price`, `sell_exchange`, `sell_price`, `spread_pct`. Pre-ranked: cite the rows directly.

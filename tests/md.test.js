@@ -38,8 +38,13 @@ describe('md', () => {
     [['funding-now'], '/v1/marketdata/perp/funding/current', {}],
     [['funding-now', 'ETH'], '/v1/marketdata/perp/funding/current', { symbol: 'ETH' }],
     [['spreads'], '/v1/marketdata/perp/spreads', {}],
+    [['spreads', 'SOL'], '/v1/marketdata/perp/spreads', { symbol: 'SOL' }],
     [['oi', 'BTC'], '/v1/marketdata/perp/oi', { symbol: 'BTC' }],
+    [['oi', 'BTC', '--exchange', 'binance', '--hours', '48'], '/v1/marketdata/perp/oi',
+      { symbol: 'BTC', exchange: 'binance', hours: '48' }],
     [['long-short', 'SOL'], '/v1/marketdata/perp/long-short', { symbol: 'SOL' }],
+    [['long-short', 'ETH', '--exchange', 'okx', '--hours', '24'], '/v1/marketdata/perp/long-short',
+      { symbol: 'ETH', exchange: 'okx', hours: '24' }],
     [['carry'], '/v1/marketdata/perp/carry', {}],
     [['carry', '--costs', 'fees_slippage', '--fee-bps', '4', '--slippage-bps', '2', '--horizon', '48',
       '--min-spread-pct', '0.1', '--sort', 'gross', '--limit', '20'],
@@ -58,7 +63,8 @@ describe('md', () => {
   });
 
   it.each([
-    [400, { detail: 'symbol= is required' }, 'HTTP 400: symbol= is required'],
+    [400, { detail: "unknown query parameter 'x' (this endpoint accepts: costs)" },
+      "HTTP 400: unknown query parameter 'x' (this endpoint accepts: costs)"],
     [422, { detail: [{ loc: ['query', 'costs'] }], error: 'costs must be none, fees or fees_slippage' },
       'HTTP 422: costs must be none, fees or fees_slippage'],
     [429, { error: { code: 'RATE_LIMITED', message: 'Rate limit exceeded', retry_after: 60 } },
