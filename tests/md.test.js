@@ -56,6 +56,11 @@ describe('md', () => {
       '--interval', '1h', '--limit', '24'], '/v1/marketdata/perp/liquidations',
       { symbol: 'BTC', exchange: 'bybit', side: 'long', start: '2026-11-30', end: '1796083200', interval: '1h',
         limit: '24' }],
+    [['funding-oi'], '/v1/marketdata/perp/funding/oi-weighted', {}],
+    [['funding-oi', 'ETH', '--limit', '5'], '/v1/marketdata/perp/funding/oi-weighted', { symbol: 'ETH', limit: '5' }],
+    [['basis'], '/v1/marketdata/futures/basis', {}],
+    [['basis', 'BTC', '--exchange', 'deribit', '--ref', 'perp', '--sort', 'expiry', '--limit', '10'],
+      '/v1/marketdata/futures/basis', { symbol: 'BTC', exchange: 'deribit', ref: 'perp', sort: 'expiry', limit: '10' }],
     [['carry'], '/v1/marketdata/perp/carry', {}],
     [['carry', '--legs', 'perp_spot', '--direction', 'convergence', '--costs', 'fees_slippage', '--fee-bps', '4',
       '--slippage-bps', '2', '--horizon', '48', '--min-spread-pct', '0.1', '--sort', 'gross', '--limit', '20'],
@@ -109,6 +114,19 @@ describe('markLegs (the table view; --json is untouched)', () => {
       long_capped: true, short_daily_pct: 0.2, short_interval_h: 8, short_interval_src: 'venue', short_capped: false }))
       .toEqual({ symbol: 'Y', long_daily_pct: '-0.3 capped', long_interval_h: '1h', short_daily_pct: 0.2,
         short_interval_h: '8h' });
+  });
+
+  it('puts a venue\'s market status and delist date after its name, and drops the null pair', () => {
+    expect(markLegs({ exchange: 'binance', funding_rate: 0.0001, avg_apr_7d: 0.1, cum_7d: 0.002, oi_usd: 5e9,
+      market_status: 'delisting', delist_ts: 1796688000 }))
+      .toEqual({ exchange: 'binance (delisting 2026-12-08)', funding_rate: 0.0001, avg_apr_7d: 0.1, cum_7d: 0.002,
+        oi_usd: 5e9 });
+    expect(markLegs({ symbol: 'Z', long_venue: 'bybit', long_market_status: 'reduce_only', long_delist_ts: null,
+      short_venue: 'okx', short_market_status: null, short_delist_ts: null }))
+      .toEqual({ symbol: 'Z', long_venue: 'bybit (reduce_only)', short_venue: 'okx' });
+    expect(markLegs({ symbol: 'W', buy_exchange: 'gate', buy_market_status: null, buy_delist_ts: 1796688000,
+      sell_exchange: 'kucoin', sell_market_status: null, sell_delist_ts: null }))
+      .toEqual({ symbol: 'W', buy_exchange: 'gate (delisting 2026-12-08)', sell_exchange: 'kucoin' });
   });
 });
 

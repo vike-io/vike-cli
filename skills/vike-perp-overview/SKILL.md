@@ -40,7 +40,7 @@ vike-data md spreads-history BTC --a binance --b okx --interval 4h --json   # on
 - `book_bps_a` and `book_bps_b` are each leg's mean bid-ask width.
 - A bucket where one leg was unpriced has no row.
 
-Rows: `symbol`, `buy_exchange`, `buy_price`, `sell_exchange`, `sell_price`, `spread_pct`. Pre-ranked: cite the rows directly.
+Rows: `symbol`, `buy_exchange`, `buy_price`, `sell_exchange`, `sell_price`, `spread_pct`, and for `buy_` and `sell_` the venue's `market_status` (`delisting`, `reduce_only`, or `null`) and `delist_ts`. Pre-ranked: cite the rows directly, except a row with a delisting or reduce-only leg: its gap is often the delisting itself, not a trade. The `md spreads` table prints such a venue as `binance (delisting 2026-12-08)`.
 
 - **"Spread" is perp vs perp across venues, not spot vs perp.** `buy_exchange` is the cheapest venue and `sell_exchange` the dearest for that symbol.
 - **`--symbol` only filters the global top 10.** An empty answer means the symbol is not among today's widest gaps, not that its venues agree. Don't answer "where's X cheapest" from an empty result; say the tool only lists the 10 widest gaps.

@@ -214,6 +214,16 @@ Open interest and long/short: `vike-data md oi BTC --hours 24`, `md long-short B
 
 `vike-data md` is the REST API `/v1/marketdata`, one GET each (`--json` is the route's body). `md funding-now [symbol]`, `md spreads [symbol]`, `md oi` and `md long-short` give the same answer as the four tools above. `md spreads-history <symbol> --a <venue> --b <venue>` is one pair's price gap over time: leg A over leg B in bps per `--interval 1h|4h|1d` bucket, perp or spot legs, since 2026-05-30 (`high_bps_bound`/`low_bps_bound` are bounds, not observed values). `md liquidations [symbol]` lists forced liquidations on binance, bybit, okx, deribit and aster, newest first. `side` is the LIQUIDATED position, `notional_usd` = price x qty. `--interval 1h` (or 1m to 1d) gives long and short totals per bucket. Read `coverage`: binance and aster publish at most one per symbol per second, so their totals undercount, and nothing exists before recording started. Two more have no tool row here: `md funding <symbol>` is the funding history, newest first (`--exchange`, `--start`, `--end`, `--limit` up to 5000), each row with `rate`, `interval_h`, `rate_8h` and `apr` (a fraction: 0.11 = 11 % a year). `md carry` is the carry screener. By default it pairs perp-perp and spot-perp legs (`--legs`), longs the lower funding rate and shorts the higher (`--direction funding`; `convergence` longs the cheaper price instead), and applies no minimum gap. Rows carry `gross_apr` and `net_apr` (fractions), `fees_usd` and `net_usd` for $1,000 a leg, and `breakeven_h`. Each leg carries `market`, `interval_src` and `capped` (the rate is at the venue's cap or floor). See `vike-perp-carry`.
 
+Further `md` commands:
+- `md funding-oi [symbol]`: each coin's funding averaged across venues by open interest (`rate_8h`, `apr`, `oi_usd`, `venues`).
+- `md basis [symbol]`: dated futures on binance, bybit, okx, deribit, gate and kraken, with `basis` against `--ref index|spot|perp` and `apr`, the cash-and-carry yield to expiry before fees (`null` under 2 days).
+
+`md funding-now` rows also carry:
+- per venue: `avg_apr_7d`/`_30d`, `cum_1d`/`_7d`/`_30d` (settled funding) and `oi_usd`;
+- on arbitrage pairs: `opportunity_age_h`, `stability_7d` and `spread_avg_7d`/`_30d_daily_pct`.
+
+Funding, spread and carry rows carry `market_status` (`delisting`, `reduce_only`, or `null`) and `delist_ts`. Never present a leg on a delisting or reduce-only venue as a trade.
+
 ### Hyperliquid
 | Tool | Returns |
 |---|---|
