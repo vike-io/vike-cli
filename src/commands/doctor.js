@@ -1,4 +1,4 @@
-import { getApiKey, getEndpoint } from '../auth.js';
+import { describeCredential, getEndpoint, mask } from '../auth.js';
 import { ping, listTools } from '../mcp-client.js';
 
 export function registerDoctor(program) {
@@ -17,14 +17,14 @@ export function registerDoctor(program) {
         detail: `${nodeVer} (need >= 22.12.0)`,
       });
 
-      // 2. API key
-      const key = getApiKey();
+      // 2. Credential (read only: the connectivity check below refreshes a browser sign-in when due)
+      const cred = describeCredential();
       checks.push({
-        name: 'API key',
-        ok: Boolean(key),
-        detail: key
-          ? `${key.slice(0, 8)}... (source: ${process.env.VIKE_API_KEY ? 'env' : 'config'})`
-          : 'Not set. Run `vike-data init` or `vike-data login --api-key <key>`',
+        name: 'Credential',
+        ok: Boolean(cred),
+        detail: cred
+          ? `${cred.type === 'oauth' ? 'browser sign-in' : 'API key'} ${mask(cred.value)} (source: ${cred.source})`
+          : 'Not set. Run `vike-data login` (browser) or `vike-data login --api-key <key>`',
       });
 
       // 3. Endpoint
@@ -37,7 +37,7 @@ export function registerDoctor(program) {
 
       // 4. Connectivity — HTTP 200 means endpoint up; auth error is separate concern
       try {
-        const { status, body } = await ping({ apiKey: key ?? undefined });
+        const { status, body } = await ping();
         const reachable = status === 200;
         const authed = reachable && !body.error;
         let detail;
@@ -54,7 +54,7 @@ export function registerDoctor(program) {
       }
 
       // 5. Tool list (requires auth)
-      if (key) {
+      if (cred) {
         try {
           const tools = await listTools();
           checks.push({
@@ -66,7 +66,7 @@ export function registerDoctor(program) {
           checks.push({ name: 'Tool registry', ok: false, detail: err.message });
         }
       } else {
-        checks.push({ name: 'Tool registry', ok: false, detail: 'Skipped (no API key)' });
+        checks.push({ name: 'Tool registry', ok: false, detail: 'Skipped (not signed in)' });
       }
 
       // Render

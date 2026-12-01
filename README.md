@@ -35,20 +35,34 @@ npx skills add vike-io/vike-data-cli
 
 ## Quickstart
 
-Get a free key at [vike.io/account?tab=api-keys](https://vike.io/account?tab=api-keys) (keys start
-with `vk_`), then:
-
 ```bash
-vike-data init                                   # paste the key; saves ~/.vike/config.json, checks data.vike.io/mcp
-vike-data doctor                                 # Node version, key, MCP connectivity, tool list
+vike-data login                                  # opens the browser: sign in on vike.io, click Allow
+vike-data doctor                                 # Node version, sign-in, MCP connectivity, tool list
 vike-data token search PEPE                      # first query
 vike-data perp top-traders --window 7d           # Hyperliquid wallets ranked by PnL
 vike-data candles hl BTC --interval 1h --limit 48
 vike-data polymarket markets --category Crypto   # trending markets by 24h volume
 ```
 
-The key is read from `VIKE_API_KEY` first, then from `~/.vike/config.json`
-(`vike-data login --api-key vk_...` writes it, `vike-data logout` removes it).
+`vike-data login` opens vike.io in your browser. Sign in (Google, GitHub, X or email; a new account is
+free), click **Allow**, and the CLI saves the sign-in to `~/.vike/config.json` and refreshes it by
+itself. `--no-browser` prints the URL instead of opening it.
+
+**Or use an API key** (servers, CI, scripts): get a free key at
+[vike.io/account?tab=api-keys](https://vike.io/account?tab=api-keys) (keys start with `vk_`), then
+`vike-data login --api-key vk_...` or `export VIKE_API_KEY=vk_...`. `vike-data init` asks for a key
+and checks it.
+
+The browser sends the sign-in back to `http://127.0.0.1:<port>` on the machine that runs
+`vike-data login`, so on a server with no browser use an API key, or run
+`vike-data login --no-browser --port 8765` there, forward that port from your computer
+(`ssh -L 8765:127.0.0.1:8765 <server>`) and open the URL on your computer. There is no device-code
+sign-in. The config file is readable by your user only (mode 0600 on Linux and macOS; on Windows, the
+permissions of your user profile).
+
+The CLI uses one credential: `VIKE_API_KEY` first, then `~/.vike/config.json`, which holds either a
+key (`login --api-key`) or the browser sign-in (`login`); saving one removes the other.
+`vike-data logout` removes it and revokes the browser sign-in on vike.io.
 
 ## Free datasets
 
@@ -234,7 +248,7 @@ block in files it does not own.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `VIKE_API_KEY` | — | API key; wins over the saved config |
+| `VIKE_API_KEY` | — | API key; wins over the saved key or browser sign-in |
 | `VIKE_MCP_URL` | `https://data.vike.io/mcp` | MCP endpoint override; `md` sends its REST calls to the same origin |
 | `VIKE_NO_TELEMETRY=1` or `DO_NOT_TRACK=1` | telemetry on | Turns off anonymous usage telemetry |
 | `VIKE_NO_UPDATE_CHECK=1` or `NO_UPDATE_NOTIFIER=1` | check on | Turns off the background npm update check |
