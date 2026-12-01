@@ -21,7 +21,7 @@ Install + auth + conventions. Read this first; every other `vike-*` skill assume
 
 Use the first of these that is available, in this order:
 
-1. **Vike MCP tools.** If your tools include the `vike` MCP server (the Claude Code plugin `vike@vike-io` adds it and signs in by itself), call the tools directly (the `vike` skill's routing table names the tool for each question). No install needed.
+1. **Vike MCP tools.** If your tools include the `vike` MCP server (the Claude Code plugin `vike@vike-io` adds it, and it works without signing in: 50 requests a day; `vike-data login` or the connector's sign-in gives 400), call the tools directly (the `vike` skill's routing table names the tool for each question). No install needed.
 2. **The CLI.** If `vike-data` is on PATH (`vike-data --version`), use it as below. It needs no account: it gets a free anonymous token by itself.
 3. **curl** (macOS, Linux, Windows 10+; no Node needed). On Windows run `curl.exe`; if the shell strips the JSON quotes (Windows PowerShell 5.1), put the body in a file and send `-d @body.json`.
    - The credential: `VIKE_API_KEY` if set, else `api_key` or `anon_token` from `~/.vike/config.json` (Windows: `%USERPROFILE%\.vike\config.json`). If there is none, get a free anonymous token:
