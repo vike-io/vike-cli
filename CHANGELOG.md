@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.27.0
+
+### Minor Changes
+
+- 7f00163: Works with no account: with no API key and no sign-in, the first command that calls the API gets a free anonymous token (`POST /v1/anon`, 50 requests a day, reset at 00:00 UTC), saves it to `~/.vike/config.json` and says so once on stderr.
+  
+  - **Credential order:** `VIKE_API_KEY` > saved key > browser sign-in > anonymous token. `VIKE_NO_ANON=1` turns the anonymous token off; `VIKE_ANON_SOURCE=<name>` (`[a-z0-9-]{1,40}`) tags the tokens a skill pack creates.
+  - **A saved anonymous token the server no longer knows** (401) is dropped and replaced once (under the lock), and the request sent once more.
+  - **Limits in the docs:** no account 50 requests a day, free account 400 a day, paid plans at https://vike.io/pricing (the old 20,000 an hour is gone).
+  - **Warnings and limits:** the server's warning (`X-Vike-Notice`, or the extra MCP text item) goes to stderr once per command and never into the data. An anonymous limit or refused tool prints the server's message on stderr and exits with code **3**; it is never retried.
+  - **`login`** (browser or `--api-key`) replaces the anonymous token and claims it for the account (`POST /v1/anon/claim`, best effort: `anon_claimed` in the output). `logout` removes it; `whoami` shows `auth: "anonymous"` and `remaining_today`; `doctor` names the credential type.
+  - The `vike-core` skill no longer requires `VIKE_API_KEY`.
+- 4ef9444: `vike-data login` with no flags signs in with the browser: it opens vike.io, you sign in (Google, GitHub, X or email) and click Allow, and the CLI saves the sign-in to `~/.vike/config.json` and refreshes it by itself.
+  
+  - **API keys still work:** `vike-data login --api-key vk_...` and `VIKE_API_KEY` are unchanged; `VIKE_API_KEY` wins over everything. The config holds one credential at a time: saving a key removes a browser sign-in, and the other way round.
+  - **`--no-browser`** prints the sign-in URL instead of opening a browser, with the `ssh -L <port>:127.0.0.1:<port>` line for its port; **`--port <n>`** picks that port. The browser returns to `http://127.0.0.1:<port>` on the machine running the CLI, so on a server with no browser use `--api-key`, or `--no-browser --port <n>` over an SSH tunnel.
+  - **`logout`** reports `revoked: true|false`; a `VIKE_API_KEY` in the environment is named on `login` and `logout`, since it still wins.
+  - **Requests** send the sign-in as `Authorization: Bearer` (MCP, `/v1` REST and `stream`), refreshed a minute before it expires; a 401 refreshes it once and retries once. Parallel `vike-data` processes refresh one at a time.
+  - **`whoami`** shows `auth` (`oauth` or `api_key`), the source, the masked token and its expiry. **`logout`** revokes the browser sign-in on vike.io and removes it. **`doctor`** reports the credential in use.
+
 ## 0.26.1
 
 ### Patch Changes
