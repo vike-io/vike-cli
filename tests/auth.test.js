@@ -4,7 +4,9 @@
 
 import { createHash } from 'node:crypto';
 import { createServer, get } from 'node:http';
-import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -14,15 +16,23 @@ import {
 } from '../src/auth.js';
 import { browserLogin, pkce } from '../src/oauth.js';
 import { callTool } from '../src/mcp-client.js';
-import { registerLogout, registerWhoami } from '../src/commands/auth.js';
+import { registerLogin, registerLogout, registerWhoami } from '../src/commands/auth.js';
 
 vi.mock('node:os', async (importOriginal) => {
   const os = await importOriginal();
-  const { mkdtempSync } = await import('node:fs');
-  const { join: joinPath } = await import('node:path');
+  const { mkdtempSync } = await vi.importActual('node:fs');
+  const { join: joinPath } = await vi.importActual('node:path');
   const home = mkdtempSync(joinPath(os.tmpdir(), 'vike-auth-test-'));
   return { ...os, homedir: () => home, default: { ...os, homedir: () => home } };
 });
+
+// renameSync passes through unless a test queues a failure (mockImplementationOnce: nothing leaks into the next test).
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal();
+  return { ...fs, renameSync: vi.fn(fs.renameSync) };
+});
+
+const busy = () => { throw Object.assign(new Error('EPERM: operation not permitted, rename'), { code: 'EPERM' }); };
 
 const DIR = join(homedir(), '.vike');
 const CONFIG = join(DIR, 'config.json');
@@ -88,6 +98,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
@@ -187,6 +198,36 @@ describe('browser login', () => {
     mockFetch(server);
     const { open } = browser((u) => ({ error: 'access_denied', state: u.searchParams.get('state') }));
     await expect(browserLogin({ open })).rejects.toThrow(/access_denied/);
+  });
+
+  it('--port: that port and a client registered for it; --no-browser prints the ssh -L hint for it', async () => {
+    const port = await freePort();
+    const fetchMock = mockFetch(server);
+    const { open } = browser();
+    const lines = [];
+    const o = await browserLogin({
+      port,
+      browser: false,
+      log: (line) => {        // nothing opens the URL with --no-browser: play the browser from the printed one
+        lines.push(line);
+        const url = line.match(/https:\/\/vike\.io\/oauth\/authorize\S+/);
+        if (url) open(url[0]);
+      },
+    });
+    expect(o.redirect_uri).toBe(`http://127.0.0.1:${port}/callback`);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).redirect_uris).toEqual([o.redirect_uri]);
+    expect(lines.join('\n')).toContain(`ssh -L ${port}:127.0.0.1:${port}`);
+  });
+
+  it('--port that is taken: a clear error, nothing registered', async () => {
+    const taken = await listening();
+    try {
+      const fetchMock = mockFetch(server);
+      await expect(browserLogin({ port: taken.address().port, open: () => {} })).rejects.toThrow(/choose another --port/);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      taken.close();
+    }
   });
 
   it('no answer from the browser: a timeout that says to log in again', async () => {
@@ -290,6 +331,73 @@ describe('credential', () => {
     expect([a.value, b.value]).toEqual(['vk_oat_new', 'vk_oat_new']);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it('no expires_at: the token is used as is; only a 401 (stale) refreshes it', async () => {
+    oauthConfig({ expires_at: undefined });
+    const fetchMock = mockFetch(() => reply(200, TOKENS));
+    expect((await getCredential()).value).toBe('vk_oat_old');
+    expect((await getCredential()).value).toBe('vk_oat_old');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((await getCredential({ stale: 'vk_oat_old' })).value).toBe('vk_oat_new');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('a rename refused twice (antivirus, indexer) is retried; the rotated token reaches disk', async () => {
+    oauthConfig({ expires_at: at(-1000) });
+    mockFetch(() => reply(200, TOKENS));
+    vi.mocked(renameSync).mockImplementationOnce(busy).mockImplementationOnce(busy);
+    expect((await getCredential()).value).toBe('vk_oat_new');
+    expect(readConfig().oauth.refresh_token).toBe('vk_ort_new');
+    expect(readdirSync(DIR).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+  });
+
+  it('a rename that keeps failing falls back to writing in place, and the temp file is removed', async () => {
+    oauthConfig({ expires_at: at(-1000) });
+    mockFetch(() => reply(200, TOKENS));
+    vi.mocked(renameSync).mockImplementationOnce(busy).mockImplementationOnce(busy).mockImplementationOnce(busy);
+    expect((await getCredential()).value).toBe('vk_oat_new');
+    expect(readConfig().oauth).toMatchObject({ ...CLIENT, access_token: 'vk_oat_new', refresh_token: 'vk_ort_new' });
+    expect(readdirSync(DIR).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+  });
+
+  it('an unreadable config throws (no quote of its content) and is never overwritten', async () => {
+    mkdirSync(DIR, { recursive: true });
+    const broken = '{"oauth": {"client_secret": "vk_csk_secret", "refresh_token": "vk_ort_secret",}';
+    writeFileSync(CONFIG, broken);
+    for (const call of [() => describeCredential(), () => saveApiKey('vk_k'), () => saveOAuth({ ...CLIENT })]) {
+      expect(call).toThrow(/config unreadable at .*config\.json/);
+      try { call(); } catch (err) { expect(err.message).not.toMatch(/vk_csk_secret|vk_ort_secret/); }
+    }
+    await expect(getCredential()).rejects.toThrow(/config unreadable/);
+    expect(readFileSync(CONFIG, 'utf8')).toBe(broken);
+  });
+
+  it('a stale lock (its process died) is taken over: one refresh, no lock left behind', async () => {
+    oauthConfig({ expires_at: at(-1000) });
+    const lock = join(DIR, 'refresh.lock');
+    writeFileSync(lock, '');
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(lock, old, old);
+    const fetchMock = mockFetch(() => reply(200, TOKENS));
+    expect((await getCredential()).value).toBe('vk_oat_new');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(readdirSync(DIR).filter((f) => f.startsWith('refresh.lock'))).toEqual([]);
+  });
+
+  it('a live lock that is never released: the refresh throws instead of going on without it', async () => {
+    oauthConfig({ expires_at: at(-1000) });
+    const lock = join(DIR, 'refresh.lock');
+    writeFileSync(lock, '');
+    const later = new Date(Date.now() + 3600_000);    // never stale, whatever the fake clock says
+    utimesSync(lock, later, later);
+    const fetchMock = mockFetch(() => reply(200, TOKENS));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    const result = expect(getCredential()).rejects.toThrow(/Another vike-data process is refreshing/);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await result;
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(existsSync(lock)).toBe(true);
+  });
 });
 
 describe('whoami / logout', () => {
@@ -313,8 +421,34 @@ describe('whoami / logout', () => {
       ['https://vike.io/oauth/revoke', 'vk_ort_old', 'refresh_token', 'vk_cid_saved'],
       ['https://vike.io/oauth/revoke', 'vk_oat_abcdefghijklmnop', 'access_token', 'vk_cid_saved'],
     ]);
-    expect(JSON.parse(out.mock.calls[1][0])).toEqual({ ok: true, cleared: true });
+    expect(JSON.parse(out.mock.calls[1][0])).toEqual({ ok: true, revoked: true, cleared: true });
     expect(readConfig().oauth).toEqual(CLIENT);
+  });
+
+  it('logout: a failed refresh-token revoke still revokes the access token, says revoked false and where to revoke', async () => {
+    oauthConfig();
+    const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const fetchMock = mockFetch((url, init) => (form(init).token_type_hint === 'refresh_token'
+      ? reply(503, {})
+      : reply(200, {})));
+    await run(registerLogout, ['logout']);
+    expect(fetchMock.mock.calls.map(([, i]) => form(i).token_type_hint)).toEqual(['refresh_token', 'access_token']);
+    expect(JSON.parse(out.mock.calls[0][0])).toEqual({ ok: true, revoked: false, cleared: true });
+    expect(err.mock.calls.join('')).toMatch(/Connected Apps at https:\/\/vike\.io\/account\?tab=api-keys/);
+    expect(readConfig().oauth).toEqual(CLIENT);
+  });
+
+  it('VIKE_API_KEY set: login --api-key and logout say it still wins', async () => {
+    vi.stubEnv('VIKE_API_KEY', 'vk_env_key_456');
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    await run(registerLogin, ['login', '--api-key', 'vk_saved_key_123']);
+    expect(err.mock.calls.join('')).toMatch(/VIKE_API_KEY is set: commands keep using it instead of the saved key/);
+    err.mockClear();
+    await run(registerLogout, ['logout']);
+    expect(err.mock.calls.join('')).toMatch(/VIKE_API_KEY is set: commands keep using it after this logout/);
+    expect(err.mock.calls.join('')).not.toContain('vk_env_key_456');
   });
 
   it('whoami with a key: auth api_key, masked', async () => {

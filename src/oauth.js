@@ -55,14 +55,14 @@ export function tokenFields(t, refreshToken) {
   };
 }
 
+// Both tokens, each tried whatever happens to the other; true only if every revocation was accepted.
 export async function revoke(o) {
-  for (const [token, hint] of [[o.refresh_token, 'refresh_token'], [o.access_token, 'access_token']]) {
-    if (token) {
-      await oauthPost('/oauth/revoke', {
-        token, token_type_hint: hint, client_id: o.client_id, client_secret: o.client_secret,
-      });
-    }
-  }
+  const results = await Promise.allSettled([[o.refresh_token, 'refresh_token'], [o.access_token, 'access_token']]
+    .filter(([token]) => token)
+    .map(([token, hint]) => oauthPost('/oauth/revoke', {
+      token, token_type_hint: hint, client_id: o.client_id, client_secret: o.client_secret,
+    })));
+  return results.every((r) => r.status === 'fulfilled');
 }
 
 export function openBrowser(url) {
@@ -140,18 +140,23 @@ function savedPort(saved) {
 }
 
 // The whole sign-in; resolves to the config's `oauth` object. The saved client is re-used on its own port (its
-// redirect_uri must match exactly); a busy port, or no saved client, registers a new one on a free port.
+// redirect_uri must match exactly); a busy port, or no saved client, registers a new one on a free port. `port`
+// (--port) asks for one port: the saved client if it is its port, else a new client there.
 export async function browserLogin({
-  saved, browser = true, open = openBrowser, log = () => {}, timeoutMs = LOGIN_TIMEOUT_MS,
+  saved, port, browser = true, open = openBrowser, log = () => {}, timeoutMs = LOGIN_TIMEOUT_MS,
 } = {}) {
   let client = null;
   let server;
-  const port = savedPort(saved);
-  if (port) {
+  const savedAt = savedPort(saved);
+  const want = port || savedAt;
+  if (want) {
     try {
-      server = await listen(port);
-      client = saved;
-    } catch { /* the port is taken: a new client on another port */ }
+      server = await listen(want);
+      if (want === savedAt) client = saved;
+    } catch (err) {
+      if (port) throw new Error(`Cannot listen on 127.0.0.1:${port} (${err.code}): choose another --port`);
+      // the saved port is taken: a new client on another port
+    }
   }
   if (!server) server = await listen(0);
   try {
@@ -169,12 +174,15 @@ export async function browserLogin({
       code_challenge: challenge, code_challenge_method: 'S256', scope: SCOPE, state,
     })}`;
     const answer = waitForCode(server, state, timeoutMs);
+    const back = new URL(client.redirect_uri);
     log(browser
       ? 'Opening your browser to sign in to vike.io. If it does not open, visit this URL:'
-      : 'Open this URL in a browser to sign in to vike.io (from another computer: `vike-data login --help`):');
+      : 'Open this URL in a browser to sign in to vike.io:');
     log(`\n  ${url}\n`);
-    log(`Waiting for the browser at ${new URL(client.redirect_uri).origin} `
-      + `(${Math.round(timeoutMs / 60_000)} minutes; Ctrl+C cancels)...`);
+    if (!browser) {
+      log(`From another computer, forward the port first: ssh -L ${back.port}:127.0.0.1:${back.port} <this host>`);
+    }
+    log(`Waiting for the browser at ${back.origin} (${Math.round(timeoutMs / 60_000)} minutes; Ctrl+C cancels)...`);
     if (browser) open(url);
     const code = await answer;
     const t = await oauthPost('/oauth/token', {

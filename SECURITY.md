@@ -47,7 +47,8 @@ Out of scope:
 
 - All file I/O uses hardcoded paths inside `~/.vike/` — no user input
   flows into file paths (no path traversal / arbitrary file read).
-- Config file written with `chmod 0600`; config dir with `chmod 0700`.
+- Config file written with `chmod 0600`; config dir with `chmod 0700` (on Windows these modes do
+  not apply: the file is protected by the permissions of the user's profile folder).
 - HTTP request bodies built with `JSON.stringify` (auto-escaping).
 - API key sent as `X-API-KEY` header — never in URL, never logged.
 - Webhook payloads signed with HMAC-SHA256; recipients verify in

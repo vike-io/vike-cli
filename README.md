@@ -54,9 +54,11 @@ itself. `--no-browser` prints the URL instead of opening it.
 and checks it.
 
 The browser sends the sign-in back to `http://127.0.0.1:<port>` on the machine that runs
-`vike-data login`, so on a server with no browser use an API key, or run `vike-data login --no-browser`
-there, forward the port it prints from your computer (`ssh -L <port>:127.0.0.1:<port> <server>`) and
-open the URL on your computer. There is no device-code sign-in.
+`vike-data login`, so on a server with no browser use an API key, or run
+`vike-data login --no-browser --port 8765` there, forward that port from your computer
+(`ssh -L 8765:127.0.0.1:8765 <server>`) and open the URL on your computer. There is no device-code
+sign-in. The config file is readable by your user only (mode 0600 on Linux and macOS; on Windows, the
+permissions of your user profile).
 
 The CLI uses one credential: `VIKE_API_KEY` first, then `~/.vike/config.json`, which holds either a
 key (`login --api-key`) or the browser sign-in (`login`); saving one removes the other.

@@ -1,6 +1,8 @@
 import {
   readFileSync, writeFileSync, mkdirSync, renameSync, openSync, closeSync, statSync, unlinkSync, existsSync,
+  rmSync, linkSync,
 } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { oauthPost, tokenFields } from './oauth.js';
@@ -17,17 +19,57 @@ export const NO_CREDENTIAL = 'Not signed in. Run `vike-data login` (opens the br
   + '`vike-data login --api-key <key>` / set VIKE_API_KEY (keys: https://vike.io/account?tab=api-keys)';
 const SIGN_IN_AGAIN = 'The vike.io sign-in has expired or was revoked. Run `vike-data login` again.';
 
-export function readConfig() {
-  try { return JSON.parse(readFileSync(CONFIG_FILE, 'utf8')); } catch { return {}; }
+// Windows: an antivirus or indexer can hold the file for a moment.
+const BUSY = new Set(['EPERM', 'EBUSY', 'EACCES']);
+const BUSY_TRIES = 3;
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+function retryBusy(fn) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return fn();
+    } catch (err) {
+      if (!BUSY.has(err.code) || attempt === BUSY_TRIES) throw err;
+      pause(50);
+    }
+  }
 }
 
-// Temp file + rename, so another vike-data process never reads half a file.
+// Only a missing file is an empty config: any other failure throws, so no later write replaces a file holding the
+// client secret and refresh token that could not be read.
+export function readConfig() {
+  let text;
+  try {
+    text = retryBusy(() => readFileSync(CONFIG_FILE, 'utf8'));
+  } catch (err) {
+    if (err.code === 'ENOENT') return {};
+    throw new Error(`config unreadable at ${CONFIG_FILE} (${err.code ?? err.message})`);
+  }
+  try {
+    const cfg = JSON.parse(text);
+    if (cfg && typeof cfg === 'object' && !Array.isArray(cfg)) return cfg;
+  } catch { /* the parser's message quotes the file, tokens included: not shown */ }
+  throw new Error(`config unreadable at ${CONFIG_FILE} (not a JSON object): fix or delete it, then run \`vike-data login\``);
+}
+
+// Temp file + rename, so another vike-data process never reads half a file. A rename that keeps failing falls back
+// to writing in place: a rotated refresh token must reach disk (the server revokes the whole sign-in when the old
+// one is sent again).
 function writeConfig(cfg) {
   mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
+  const text = JSON.stringify(cfg, null, 2);
   const tmp = `${CONFIG_FILE}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(cfg, null, 2), { mode: 0o600 });
-  renameSync(tmp, CONFIG_FILE);
-  return CONFIG_FILE;
+  try {
+    writeFileSync(tmp, text, { mode: 0o600 });
+    try {
+      retryBusy(() => renameSync(tmp, CONFIG_FILE));
+    } catch {
+      writeFileSync(CONFIG_FILE, text, { mode: 0o600 });
+    }
+    return CONFIG_FILE;
+  } finally {
+    try { rmSync(tmp, { force: true }); } catch { /* a leftover temp file is harmless */ }
+  }
 }
 
 // The client registration stays: the next browser login re-uses it instead of registering another.
@@ -66,7 +108,11 @@ export function clearCredentials() {
 export const mask = (v) => (v && v.length > 12 ? `${v.slice(0, 8)}...${v.slice(-4)}` : '***');
 
 const oauthCredential = (o) => ({ type: 'oauth', value: o.access_token, source: 'config', expires_at: o.expires_at });
-const fresh = (o) => Date.parse(o.expires_at) - Date.now() > REFRESH_MARGIN_MS;
+// An unknown expiry counts as fresh: the token is used, and a 401 refreshes it.
+const fresh = (o) => {
+  const expires = Date.parse(o.expires_at);
+  return Number.isNaN(expires) || expires - Date.now() > REFRESH_MARGIN_MS;
+};
 
 // The credential in use, read only (no refresh): env key > saved key > browser login. null: none.
 export function describeCredential() {
@@ -122,25 +168,47 @@ async function refresh(stale) {
   });
 }
 
+// No refresh without the lock: on timeout it throws rather than risk a replay that ends the sign-in.
 async function withLock(fn) {
-  let held = false;
-  for (const end = Date.now() + LOCK_WAIT_MS; !held && Date.now() < end;) {
+  for (const end = Date.now() + LOCK_WAIT_MS; ;) {
     try {
       closeSync(openSync(LOCK_FILE, 'wx'));
-      held = true;
+      break;
     } catch (err) {
-      if (err.code !== 'EEXIST') break;      // no lock possible here: refresh without it
-      try {
-        if (Date.now() - statSync(LOCK_FILE).mtimeMs > LOCK_STALE_MS) unlinkSync(LOCK_FILE);   // its process died
-      } catch { /* released meanwhile */ }
+      if (err.code === 'EEXIST') takeIfStale();
+      if (Date.now() >= end) {
+        throw new Error(`Another vike-data process is refreshing the sign-in (lock ${LOCK_FILE}, ${err.code}). `
+          + 'Try again; if this repeats with no other vike-data running, delete that file.');
+      }
       await new Promise((r) => setTimeout(r, 100));
     }
   }
   try {
     return await fn();
   } finally {
-    if (held) try { unlinkSync(LOCK_FILE); } catch { /* removed as stale */ }
+    try { unlinkSync(LOCK_FILE); } catch { /* taken over as stale */ }
   }
+}
+
+// A lock older than LOCK_STALE_MS belongs to a process that died. It is renamed away before it is deleted, so of two
+// processes taking it over only one succeeds; one that is fresh after the rename is a new lock taken in between, and
+// goes back (link fails if yet another is there). The caller then competes for the lock with `wx` as usual.
+function takeIfStale() {
+  try {
+    if (Date.now() - statSync(LOCK_FILE).mtimeMs <= LOCK_STALE_MS) return;
+  } catch {
+    return;      // released meanwhile
+  }
+  const grabbed = `${LOCK_FILE}.${process.pid}.${randomBytes(4).toString('hex')}`;
+  try {
+    renameSync(LOCK_FILE, grabbed);
+  } catch {
+    return;      // another process took it over first
+  }
+  try {
+    if (Date.now() - statSync(grabbed).mtimeMs <= LOCK_STALE_MS) linkSync(grabbed, LOCK_FILE);
+  } catch { /* a newer lock is in place */ }
+  try { unlinkSync(grabbed); } catch { /* gone */ }
 }
 
 export function getEndpoint() {
