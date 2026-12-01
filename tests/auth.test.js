@@ -392,7 +392,7 @@ describe('credential', () => {
     utimesSync(lock, later, later);
     const fetchMock = mockFetch(() => reply(200, TOKENS));
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-    const result = expect(getCredential()).rejects.toThrow(/Another vike-data process is refreshing/);
+    const result = expect(getCredential()).rejects.toThrow(/Another vike-data process holds .*refresh\.lock .*; try again/);
     await vi.advanceTimersByTimeAsync(30_000);
     await result;
     expect(fetchMock).not.toHaveBeenCalled();

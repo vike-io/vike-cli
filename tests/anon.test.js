@@ -154,6 +154,61 @@ describe('creating the anonymous token', () => {
   });
 });
 
+describe('a saved anonymous token the server no longer knows (401)', () => {
+  const NEW = 'vk_anon_fedcba9876543210';
+  const unknown = () => reply(401, { jsonrpc: '2.0', id: null, error: { code: -32000, message: 'Invalid or missing API key' } });
+  const sent = (fetchMock) => fetchMock.mock.calls.map(([u, i]) => (u === ANON ? 'create' : i.headers['X-API-KEY']));
+
+  it('is dropped, a new one created once, and the request sent once more', async () => {
+    anonConfig({ anon_remaining: { left: 30, day: today() } });
+    const stderr = capture(process.stderr);
+    const fetchMock = mockFetch((url, init) => {
+      if (url === ANON) return reply(200, { token: NEW, daily_limit: 50 });
+      return init.headers['X-API-KEY'] === NEW ? tool([text('{"ok":1}')]) : unknown();
+    });
+    expect(await callTool('wallet_ens', {})).toEqual({ ok: 1 });
+    expect(sent(fetchMock)).toEqual([TOKEN, 'create', NEW]);
+    expect(readConfig().anon_token).toBe(NEW);
+    expect(readConfig().anon_remaining).toBeUndefined();
+    expect(stderr()).toEqual([FIRST_LINE]);
+  });
+
+  it('the new one refused too: the 401 error, no second replacement', async () => {
+    anonConfig();
+    capture(process.stderr);
+    const fetchMock = mockFetch((url) => (url === ANON ? reply(200, { token: NEW }) : unknown()));
+    await expect(callTool('wallet_ens', {})).rejects.toThrow(/Invalid or missing API key/);
+    expect(sent(fetchMock)).toEqual([TOKEN, 'create', NEW]);
+  });
+
+  it('no new token (creation limit): the server message, exit code 3, the refused token gone', async () => {
+    anonConfig();
+    const message = 'No more free tokens from this address today.';
+    const fetchMock = mockFetch((url) => (url === ANON ? reply(429, { error: 'anon_create_limit', message }) : unknown()));
+    await expect(callTool('wallet_ens', {})).rejects.toMatchObject({ message, exitCode: ANON_EXIT_CODE });
+    expect(sent(fetchMock)).toEqual([TOKEN, 'create']);
+    expect(readConfig().anon_token).toBeUndefined();
+  });
+
+  it('another process replaced it meanwhile: that token is used, none created', async () => {
+    anonConfig();
+    const fetchMock = mockFetch((url, init) => {
+      if (init.headers['X-API-KEY'] === NEW) return tool([text('{"ok":1}')]);
+      anonConfig({ anon_token: NEW });          // the other process won
+      return unknown();
+    });
+    expect(await callTool('wallet_ens', {})).toEqual({ ok: 1 });
+    expect(sent(fetchMock)).toEqual([TOKEN, NEW]);
+  });
+
+  it('a key refused with 401 is still not replaced', async () => {
+    vi.stubEnv('VIKE_API_KEY', 'vk_bad_key');
+    const fetchMock = mockFetch(() => unknown());
+    await expect(callTool('wallet_ens', {})).rejects.toThrow(/Invalid or missing API key/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('notices and limits', () => {
   it('X-Vike-Notice: on stderr once per command, stdout stays the JSON result; the count is kept for whoami', async () => {
     anonConfig();

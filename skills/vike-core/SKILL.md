@@ -65,7 +65,7 @@ vike-data --help                        # command list; add --help to any comman
 - `Not signed in` → run `vike-data login` (browser), or `vike-data login --api-key <key>` / set `VIKE_API_KEY`.
 - Exit code 3 → the anonymous token's limit (50 a day, or a tool it may not call): the server's message is on stderr. Do not retry; tell the user to run `vike-data login` (400 a day). A warning on stderr while it works means few requests are left today.
 - `The vike.io sign-in has expired or was revoked` → run `vike-data login` again.
-- `MCP error -32000: Hourly rate limit exceeded` → you hit the per-key cap of 20,000 requests per rolling hour; the window slides, so capacity returns continuously.
+- `HTTP 429` / `MCP error -32000: ... limit exceeded` with a key or sign-in → the plan's request limit (free account 400 requests a day; paid plans at https://vike.io/pricing). Do not retry in a loop.
 - `Network error` / timeout → check `vike-data doctor`; the endpoint is `https://data.vike.io/mcp`.
 - `503` from a tool → upstream data source temporarily down; retry in 30s.
 - A tool that refuses its input (`{"error": ...}`) exits 1 in every mode, `--json` included: read the message, it names the fix.
@@ -74,7 +74,7 @@ vike-data --help                        # command list; add --help to any comman
 
 ## Cost awareness
 
-Credits are an accounting figure on each call and never block one. The limit is 20,000 requests per rolling hour per key, shared by the MCP server and the REST API. Free (0 credits): `token search`, `alerts list`, `alerts channels`. Every `hl` command, every `predictfun` command, `search`, and the Polymarket tape, order book, stats, trades, settlement and archive commands are 1 credit. Heaviest: `wallet trace` (4), then `token screener`, `wallet compare`, `wallet balances` (3).
+Credits are an accounting figure on each call and never block one. The limit is the number of requests, shared by the MCP server and the REST API: no account 50 requests a day, free account (`vike-data login`) 400 requests a day, paid plans at https://vike.io/pricing. Free (0 credits): `token search`, `alerts list`, `alerts channels`. Every `hl` command, every `predictfun` command, `search`, and the Polymarket tape, order book, stats, trades, settlement and archive commands are 1 credit. Heaviest: `wallet trace` (4), then `token screener`, `wallet compare`, `wallet balances` (3).
 
 ## Which skill to use
 
