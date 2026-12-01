@@ -10,7 +10,9 @@ npx skills add vike-io/vike-data-cli              # Cursor, Codex, Copilot and o
 npm i -g @vike-io/cli                             # the CLI (Node 22+)
 ```
 Claude Code, step two: `/plugin install vike@vike-io` (the skills plus the Vike MCP server). The MCP server works
-without signing in (50 requests a day); `vike-data login` or the connector's sign-in in Claude Code gives 400.
+without signing in: 50 requests a day on a free anonymous token, saved in `~/.vike/config.json` and shared with the
+CLI. For 400 run `vike-data login`: Claude Code's own sign-in to the server (`/mcp`) applies after that, or whenever no
+anonymous token is saved.
 
 > Repo + package: `@vike-io/cli` (npm) · `vike-io/vike-data-cli` (GitHub) · binary: `vike-data`
 
