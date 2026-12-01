@@ -143,3 +143,63 @@ describe('hl orders', () => {
       '--touch-bps', '--band-bps', '--interval']) expect(help).toContain(s);
   });
 });
+
+// The HIP-3 board and one market's history are REST GETs (/v1/hyperliquid/hip-3), not MCP tools.
+async function runRest(args, pages) {
+  vi.stubEnv('VIKE_API_KEY', 'vk_test');
+  vi.stubEnv('VIKE_MCP_URL', 'https://mcp.invalid/mcp');
+  const fetchMock = vi.fn();
+  for (const p of pages) fetchMock.mockResolvedValueOnce({ status: 200, ok: true, text: async () => JSON.stringify(p) });
+  vi.stubGlobal('fetch', fetchMock);
+  const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+  await hlProgram().parseAsync(['node', 'vike-data', 'hl', ...args, '--json']);
+  const urls = fetchMock.mock.calls.map(([u]) => new URL(u));
+  return { urls, queries: urls.map((u) => Object.fromEntries(u.searchParams)), printed: JSON.parse(out.mock.calls[0][0]) };
+}
+
+describe('hl hip3', () => {
+  it('GETs the board with its flags', async () => {
+    const { urls, queries } = await runRest(['hip3', '--category', 'stock,etf', '--sort', 'abs_basis', '--limit', '20'],
+      [{ items: [] }]);
+    expect(urls[0].pathname).toBe('/v1/hyperliquid/hip-3');
+    expect(queries[0]).toEqual({ category: 'stock,etf', sort: 'abs_basis', limit: '20' });
+  });
+});
+
+describe('hl hip3-history', () => {
+  const page = (ts, nextCursor) => ({ market: 'xyz:NVDA', interval: '1d', items: [{ ts }], nextCursor });
+
+  it('one page: the market as typed (dex lower case) and the flags given', async () => {
+    const { urls, queries, printed } = await runRest(
+      ['hip3-history', 'xyz:NVDA', '--interval', '1d', '--start', '2026-11-01', '--end', '2026-12-01', '--limit', '10'],
+      [page('a', 'c1')]);
+    expect(urls).toHaveLength(1);
+    expect(urls[0].pathname).toBe('/v1/hyperliquid/hip-3/history');
+    expect(queries[0]).toEqual({ market: 'xyz:NVDA', interval: '1d', start: '2026-11-01', end: '2026-12-01', limit: '10' });
+    expect(printed.nextCursor).toBe('c1');
+  });
+
+  it('--all follows nextCursor to null with 1000-bucket pages, the same query each time', async () => {
+    const { queries, printed } = await runRest(['hip3-history', 'xyz:NVDA', '--interval', '1h', '--all'],
+      [page('a', 'c1'), page('b', 'c2'), page('c', null)]);
+    expect(queries).toEqual([
+      { market: 'xyz:NVDA', interval: '1h', limit: '1000' },
+      { market: 'xyz:NVDA', interval: '1h', limit: '1000', cursor: 'c1' },
+      { market: 'xyz:NVDA', interval: '1h', limit: '1000', cursor: 'c2' },
+    ]);
+    expect(printed.items.map((i) => i.ts)).toEqual(['a', 'b', 'c']);
+    expect(printed.nextCursor).toBeNull();
+  });
+
+  it('--all stops when a page hands back the cursor it was sent', async () => {
+    const { queries } = await runRest(['hip3-history', 'xyz:NVDA', '--all', '--limit', '5'],
+      [page('a', 'c1'), page('b', 'c1')]);
+    expect(queries).toHaveLength(2);
+    expect(queries[1]).toEqual({ market: 'xyz:NVDA', limit: '5', cursor: 'c1' });
+  });
+
+  it('says in the help that each page is billed', () => {
+    const cmd = hlProgram().commands.find((c) => c.name() === 'hl').commands.find((c) => c.name() === 'hip3-history');
+    expect(cmd.options.find((o) => o.long === '--all').description).toContain('each page is one billed request');
+  });
+});

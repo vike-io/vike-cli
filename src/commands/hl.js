@@ -1,3 +1,5 @@
+import { getRest } from '../mcp-client.js';
+import { emit, emitError, isJsonMode } from '../format.js';
 import { addTool } from './tool-command.js';
 
 // One subcommand per Hyperliquid MCP tool; each takes `--view` (the first view is the default).
@@ -265,6 +267,51 @@ export function registerHl(program) {
       START, END, LIMIT, CURSOR,
     ],
   });
+
+  // HIP-3 (builder-DEX perps): REST /v1/hyperliquid/hip-3, not an MCP tool. The table leaves out each row's
+  // `cohorts` ladder; --json keeps it.
+  const HIP3 = '/v1/hyperliquid/hip-3';
+  const hip3Rows = (r) => (r?.items?.length ? r.items.map((row) => { const t = { ...row }; delete t.cohorts; return t; }) : r);
+
+  addTool(hl, 'hip3', {
+    path: HIP3,
+    desc: 'The HIP-3 board: every builder-DEX market (xyz:NVDA, xyz:CL, para:10Y) with funding, open interest, mark vs oracle basis and whale_bias, from its newest 5-minute reading',
+    options: [
+      ['--category <list>', 'Comma list of stock, etf, index, commodity, forex, rates, preipo, crypto (default every market)'],
+      ['--sort <s>', 'oi (default) | rate | basis | abs_basis'],
+      ['--order <o>', 'desc (default) | asc'],
+      ['--limit <n>', 'Markets, max 1000 (default 500: the whole board)'],
+    ],
+    human: hip3Rows,
+  });
+
+  hl.command('hip3-history <market>')
+    .description('One HIP-3 market (dex:NAME, the dex lower case: xyz:NVDA) per 1h/4h/1d bucket, oldest first, from 2026-04-02: mark_px, oracle_px, basis, premium, funding, open interest, whale_bias, cohorts')
+    .option('--start <time>', 'From this time, inclusive: ISO-8601 (2026-11-01, 2026-11-01T08:00:00Z) or unix seconds, floored to the interval (default: 7 days before --end)')
+    .option('--end <time>', 'Before this time, exclusive; same forms (default: the end of the bucket in progress)')
+    .option('--interval <i>', '1h (default) | 4h | 1d; 4h and 1d start at 00:00 UTC; at most 10,000 buckets a window')
+    .option('--limit <n>', 'Buckets per page, 1-1000 (default 50; with --all 1000)')
+    .option('--cursor <c>', 'nextCursor from the previous page, verbatim, with the same market, interval, start and end')
+    .option('--all', 'Follow nextCursor to the last page and print every bucket; each page is one billed request')
+    .option('--json', 'Emit JSON')
+    .action(async (market, opts) => {
+      const query = { ...opts };
+      const all = query.all;
+      delete query.all;
+      delete query.json;
+      if (all) query.limit ??= '1000'; // the largest page: the fewest billed requests
+      try {
+        let page = await getRest(`${HIP3}/history`, { market, ...query });
+        const items = [...(page.items ?? [])];
+        while (all && page.nextCursor && page.nextCursor !== query.cursor) {
+          query.cursor = page.nextCursor;
+          page = await getRest(`${HIP3}/history`, { market, ...query });
+          items.push(...(page.items ?? []));
+        }
+        const out = all ? { ...page, items, nextCursor: null } : page;
+        emit(isJsonMode(opts) ? out : hip3Rows(out), opts);
+      } catch (err) { emitError(err, opts); }
+    });
 
   addTool(hl, 'hype-holders', {
     tool: 'hl_hype_holders',
