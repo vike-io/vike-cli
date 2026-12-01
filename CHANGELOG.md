@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.30.0
+
+### Minor Changes
+
+- 8a31c64: `hl hip3` (the HIP-3 board, `GET /v1/hyperliquid/hip-3`: every builder-DEX market such as `xyz:NVDA` with funding, open interest, mark vs oracle basis and whale bias; `--category`, `--sort oi|rate|basis|abs_basis`, `--order`, `--limit`) and `hl hip3-history <market>` (`GET /v1/hyperliquid/hip-3/history`: one market per `--interval 1h|4h|1d` bucket, oldest first, from 2026-04-02; `--start`, `--end`, `--limit` 1-1000, `--cursor`, and `--all`, which follows `nextCursor` to the last page with 1000-bucket pages, each page one billed request). `alerts create` and `alerts edit` take `--max-triggers-day <n>` (1-10,000): at most n e-mails and webhooks of the alert per UTC day, the feed keeps every event; on `edit`, `''` or `0` removes it. `md funding` and `md funding-now` show `venue_symbol`, the venue's own name for the perp, after `exchange` in the table (`md funding NVDA` also returns Hyperliquid `xyz:NVDA`, `io:NVDA` and BingX `NCSKNVDA2USD`; `md funding xyz:NVDA` is that one market). The `vike-alerts-webhook` skill's body example carries `schema`, `recorded_at` and `event`. Evals: the open-interest and long/short questions expect `md oi` / `md long-short`; new questions for `--max-triggers-day`, `hl hip3-history` and a stock perp's funding.
+
 ## 0.29.0
 
 ### Minor Changes
