@@ -47,8 +47,10 @@ User-Agent: vike-alerts/1.0
 X-Vike-Timestamp: 1716658923
 X-Vike-Signature: t=1716658923,sig=a3f8b2c...
 
-{"alert_id":42,"alert_label":"Big USDC moves","alert_type":"transfer","triggered_at":"2026-05-25T17:42:00+00:00","chain":"eth","token":"USDC","value_usd":1234567.89,"from_address":"0x...","to_address":"0x...","tx_hash":"0x..."}
+{"schema":"vike.alert.v1","alert_id":42,"alert_label":"Big USDC moves","alert_type":"transfer","triggered_at":"2026-05-25T17:42:00+00:00","recorded_at":"2026-05-25T17:42:04+00:00","event":{...},"chain":"eth","token":"USDC","value_usd":1234567.89,"from_address":"...","to_address":"...","tx_hash":"..."}
 ```
+
+`event` is the event that matched, for every alert type; `triggered_at` is its time and `recorded_at` when Vike recorded it, so `recorded_at` - `triggered_at` is our delay and the rest is the delivery's. The flat keys after `event` (`chain` .. `tx_hash`, bare lowercase hex) come only with a transfer alert, the first webhook format kept for old receivers. `--max-triggers-day` on `alerts create`/`edit` caps how many deliveries one alert sends per UTC day.
 
 ## How to verify the signature (Python)
 

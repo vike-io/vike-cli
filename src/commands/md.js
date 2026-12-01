@@ -24,7 +24,8 @@ export function registerMarketdata(program) {
   addTool(cmd, 'funding <symbol>', {
     path: `${P}/funding`,
     args: ['symbol'],
-    desc: 'Funding-rate history of one perp symbol (e.g. BTC), newest first, every venue or one: rate, interval_h, rate_8h, apr, mark_price',
+    desc: 'Funding-rate history of one perp symbol (e.g. BTC), newest first, every venue or one: rate, interval_h, rate_8h, apr, mark_price, venue_symbol (the venue\'s own name: a stock such as NVDA also brings Hyperliquid HIP-3 xyz:NVDA, io:NVDA and BingX NCSKNVDA2USD; xyz:NVDA alone is that one market)',
+    human: (r) => (Array.isArray(r?.funding) ? { ...r, funding: r.funding.map(venueFirst) } : r),
     options: [
       EXCHANGE,
       ['--start <time>', 'From this time, inclusive: ISO-8601 (2026-11-01, 2026-11-01T08:00:00Z) or unix seconds'],
@@ -36,8 +37,8 @@ export function registerMarketdata(program) {
   addTool(cmd, 'funding-now [symbol]', {
     path: `${P}/funding/current`,
     args: ['symbol'],
-    desc: 'Current funding of one symbol on each venue (with 7/30-day average APR, 1/7/30-day sums, oi_usd); without a symbol, the top 5 cross-venue funding-arbitrage pairs (with age, 7-day stability, 7/30-day average spread). Marks a capped rate and a delisting or reduce-only venue',
-    human: (r) => (Array.isArray(r) ? r.map(markLegs) : r),
+    desc: 'Current funding of one symbol on each venue (with 7/30-day average APR, 1/7/30-day sums, oi_usd, venue_symbol); without a symbol, the top 5 cross-venue funding-arbitrage pairs (with age, 7-day stability, 7/30-day average spread). Marks a capped rate and a delisting or reduce-only venue',
+    human: (r) => (Array.isArray(r) ? r.map((row) => venueFirst(markLegs(row))) : r),
   });
 
   addTool(cmd, 'funding-oi [symbol]', {
@@ -156,6 +157,19 @@ export function flowTable(r) {
   if (!rows?.length) return r;
   const pick = (row, label) => Object.fromEntries([[key, label], ...FLOW_COLS.map((c) => [c, row[c]])]);
   return [...rows.map((row) => pick(row, row[key])), ...(r.total ? [pick(r.total, 'total')] : [])];
+}
+
+// Table view of a funding row: venue_symbol, the venue's own name for the perp (NCSKNVDA2USD, xyz:NVDA), right after
+// its exchange, so two Hyperliquid HIP-3 markets of one stock read apart.
+export function venueFirst(row) {
+  if (!row || !('venue_symbol' in row) || !('exchange' in row)) return row;
+  const out = {};
+  for (const [k, v] of Object.entries(row)) {
+    if (k === 'venue_symbol') continue;
+    out[k] = v;
+    if (k === 'exchange') out.venue_symbol = row.venue_symbol;
+  }
+  return out;
 }
 
 // Table view of the rows under `key`; with none, the whole answer, so its `note` shows.

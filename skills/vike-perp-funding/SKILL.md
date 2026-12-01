@@ -52,7 +52,7 @@ vike-data md carry --costs fees_slippage --horizon 48 --json          # cross-ve
 vike-data md funding-oi --limit 20 --json                             # each coin's funding averaged across venues by open interest
 ```
 
-`md funding` rows carry `rate` (one settlement), `interval_h`, `rate_8h` (the rate scaled to 8 hours, so 1h and 8h venues compare) and `apr` (a fraction: 0.11 = 11 % a year). `md funding-now BTC` rows carry `rate_8h` and `apr` too. Arbitrage rows (no symbol) carry `long_`/`short_` versions of the last two fields below. Two more fields on each venue's rate:
+`md funding` rows carry `rate` (one settlement), `interval_h`, `rate_8h` (the rate scaled to 8 hours, so 1h and 8h venues compare), `apr` (a fraction: 0.11 = 11 % a year) and `venue_symbol`, the venue's own name for the perp. A stock perp gathers every venue's: `md funding NVDA` also returns Hyperliquid's HIP-3 markets `xyz:NVDA` and `io:NVDA` (both `exchange` `hyperliquid`: tell them apart by `venue_symbol`) and BingX `NCSKNVDA2USD`; `md funding xyz:NVDA` (dex lower case) is that one market. `md funding-now BTC` rows carry `rate_8h`, `apr` and `venue_symbol` too. Arbitrage rows (no symbol) carry `long_`/`short_` versions of the last two fields below. Two more fields on each venue's rate:
 - `capped: true`: the rate sits at the venue's published cap or floor, so the real pressure may be larger. `null` means the venue publishes no cap.
 - `interval_src`: `venue` (published for the symbol), `fixed` (the venue settles hourly for every market) or `default` (nothing published, 8 h assumed, so `rate_8h` and `apr` are an estimate).
 

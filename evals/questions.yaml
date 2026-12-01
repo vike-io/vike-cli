@@ -150,6 +150,20 @@ questions:
     forbidden: ["--url", "--hmac"]
     skill: vike-alerts-webhook
 
+  - id: alerts-daily-cap
+    q: "Webhook me every fill of Hyperliquid wallet 0xabc..., but never more than 20 notifications a day."
+    expected_commands: ["vike-data alerts create"]
+    expected_flags: ["--type", "--wallet", "--channel", "--max-triggers-day"]
+    forbidden: ["--cooldown", "--max-per-day", "--daily-cap", "--limit"]   # cooldown is ignored by Hyperliquid alerts
+    skill: vike-alerts-setup
+
+  - id: alerts-remove-daily-cap
+    q: "Remove the daily notification cap from my alert 42."
+    expected_commands: ["vike-data alerts edit"]
+    expected_flags: ["--max-triggers-day"]
+    forbidden: ["vike-data alerts delete", "--cooldown", "--active false"]
+    skill: vike-alerts-setup
+
   # ─── Multi-step composites — these exercise PLAYBOOK skills ────────────
   - id: composite-smart-money-on-token
     q: "I want to know if smart money is currently accumulating PEPE — search for the token, check whether the smart-money cohort is flowing into it, and find its biggest net buyers in the last 7 days."
@@ -465,15 +479,28 @@ questions:
   - id: perp-open-interest
     q: "What is BTC open interest on each exchange right now?"
     expected_commands:
-      - "vike-data call perp_open_interest"
-    forbidden: ["vike-data perp oi", "vike-data perp open-interest"]
+      - "vike-data md oi"
+      - "vike-data marketdata oi"
+    forbidden: ["vike-data perp oi", "vike-data perp open-interest", "vike-data call perp_open_interest"]
+    skill: vike-perp-overview
+    multi_step: false
+
+  - id: perp-open-interest-history
+    q: "How did ETH open interest on Binance change day by day over November 2026?"
+    expected_commands:
+      - "vike-data md oi"
+      - "vike-data marketdata oi"
+    expected_flags: ["--exchange", "--start", "--end", "--interval"]
+    forbidden: ["vike-data perp oi", "--days"]
     skill: vike-perp-overview
     multi_step: false
 
   - id: perp-long-short
     q: "Are Binance's top traders net long or short ETH?"
     expected_commands:
-      - "vike-data call perp_long_short"
+      - "vike-data md long-short"
+      - "vike-data marketdata long-short"
+    expected_flags: ["--exchange"]
     forbidden: ["vike-data perp ratio", "vike-data perp sentiment", "vike-data perp long-short"]
     skill: vike-perp-overview
     multi_step: false
@@ -482,11 +509,31 @@ questions:
     q: "Is BTC long crowded across exchanges — funding, open interest and long/short?"
     expected_commands:
       - "vike-data perp funding"
-      - "vike-data call perp_open_interest"
-      - "vike-data call perp_long_short"
+      - "vike-data md oi"
+      - "vike-data md long-short"
+    expected_flags: ["--hours"]
     forbidden: ["vike-data perp crowding", "vike-data perp open-interest"]
     skill: vike-perp-crowding
     multi_step: true
+
+  - id: stock-perp-funding
+    q: "What has NVDA stock perp funding been on every venue this week, Hyperliquid's xyz and io markets included?"
+    expected_commands:
+      - "vike-data md funding"
+      - "vike-data marketdata funding"
+    expected_flags: ["--start"]
+    forbidden: ["vike-data perp funding --symbol xyz", "NVDAUSDT", "vike-data hl funding"]
+    skill: vike-perp-funding
+    multi_step: false
+
+  - id: hl-hip3-history
+    q: "Show the daily funding, basis and open interest of Hyperliquid's xyz:NVDA market for all of November 2026, every page."
+    expected_commands:
+      - "vike-data hl hip3-history"
+    expected_flags: ["--interval", "--start", "--end", "--all"]
+    forbidden: ["vike-data hl hip3 history", "--symbol", "vike-data hl market --view funding_rates"]
+    skill: vike
+    multi_step: false
 
   - id: pm-market-diligence
     q: "Is this Polymarket market liquid? Show the spread and depth of its outcome tokens and whether it resolved on-chain."

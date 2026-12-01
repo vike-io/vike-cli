@@ -103,6 +103,24 @@ describe('alerts create', () => {
   });
 });
 
+describe('--max-triggers-day', () => {
+  it('create sends max_triggers_day as typed (the server checks 1-10,000)', async () => {
+    const p = await run(['create', '--label', 'w', '--type', 'hl_wallet', '--wallet', WALLET, '--channel', 'webhook',
+      '--max-triggers-day', '20']);
+    expect(p.arguments).toMatchObject({ alert_type: 'hl_wallet', channels: ['webhook'], max_triggers_day: '20' });
+  });
+
+  it('create without it sends none', async () => {
+    const p = await run(['create', '--label', 'w', '--type', 'hl_wallet', '--wallet', WALLET]);
+    expect(p.arguments).not.toHaveProperty('max_triggers_day');
+  });
+
+  it.each([['50'], [''], ['0']])('edit sends %j (\'\' or 0 removes the cap)', async (v) => {
+    const p = await run(['edit', '7', '--max-triggers-day', v]);
+    expect(p.arguments).toEqual({ alert_id: '7', max_triggers_day: v });
+  });
+});
+
 describe('alerts edit', () => {
   it('sends only the fields given', async () => {
     const p = await run(['edit', '7', '--actions', 'open', 'close', '--band', '0.2']);
