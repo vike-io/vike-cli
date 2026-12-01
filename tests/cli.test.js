@@ -32,6 +32,7 @@ describe('cli --help', () => {
     ['md', 'carry'],
     ['md', 'spreads-history', 'BTC'],
     ['md', 'basis', 'BTC'],
+    ['md', 'options-flow'],
     ['md', 'funding-oi'],
     ['candles'],
     ['candles', 'hl', 'BTC'],

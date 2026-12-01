@@ -8,7 +8,7 @@ export function registerMarketdata(program) {
   const cmd = program
     .command('marketdata')
     .alias('md')
-    .description('CEX derivatives market data from the REST API /v1/marketdata: funding history, now and OI-weighted, spreads and their history, open interest, long/short, liquidations, carry screener, dated-futures basis');
+    .description('CEX derivatives market data from the REST API /v1/marketdata: funding history, now and OI-weighted, spreads and their history, open interest, long/short, liquidations, carry screener, dated-futures basis, Deribit option flow');
 
   const P = '/v1/marketdata/perp';
   const EXCHANGE = ['--exchange <venue>', 'Only this venue, lower case (e.g. binance); omit for every venue'];
@@ -123,6 +123,32 @@ export function registerMarketdata(program) {
     ],
     human: rowsOr('futures'),
   });
+
+  addTool(cmd, 'options-flow [symbol]', {
+    path: '/v1/marketdata/options/flow',
+    args: ['symbol'],
+    desc: 'Deribit option flow of BTC (default), ETH or SOL, per expiry or per time bucket, then the window\'s total: trades, put_call_ratio, call and put premium in USD, call and put net premium (taker buys minus sells: positive is net buying) and net_premium_usd. History from 2025-01-01 (SOL from 2026-01-01)',
+    options: [
+      ['--by <b>', 'expiry (default: one row per expiry, soonest first) | time (one row per --interval bucket, newest first)'],
+      ['--interval <i>', '1m | 5m | 15m | 1h (default) | 4h | 1d: the UTC bucket of --by time'],
+      ['--start <time>', 'From this time, inclusive: ISO-8601 or unix seconds (default: 24 hours before --end)'],
+      ['--end <time>', 'Before this time, exclusive; same forms (default: now); at most 366 days after --start'],
+      ['--expiry <date>', 'YYYY-MM-DD: only options expiring that day'],
+      ['--limit <n>', 'Rows, 1-5000 (default 500); the total counts every row'],
+    ],
+    human: flowTable,
+  });
+}
+
+// Table view of options-flow: the rows (`expiries`, or `buckets` with --by time) in fewer columns, then the
+// window's `total` as a last row labelled "total"; with no rows, the whole answer, so its `notes` show.
+const FLOW_COLS = ['trades', 'put_call_ratio', 'call_premium_usd', 'put_premium_usd', 'call_net_premium_usd',
+  'put_net_premium_usd', 'net_premium_usd'];
+export function flowTable(r) {
+  const [key, rows] = r?.buckets ? ['ts', r.buckets] : ['expiry', r?.expiries];
+  if (!rows?.length) return r;
+  const pick = (row, label) => Object.fromEntries([[key, label], ...FLOW_COLS.map((c) => [c, row[c]])]);
+  return [...rows.map((row) => pick(row, row[key])), ...(r.total ? [pick(r.total, 'total')] : [])];
 }
 
 // Table view of the rows under `key`; with none, the whole answer, so its `note` shows.
