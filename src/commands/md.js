@@ -127,7 +127,7 @@ export function registerMarketdata(program) {
   addTool(cmd, 'options-flow [symbol]', {
     path: '/v1/marketdata/options/flow',
     args: ['symbol'],
-    desc: 'Deribit option flow of BTC (default), ETH or SOL, per expiry or per time bucket, then the window\'s total: trades, put_call_ratio, call and put premium in USD, call and put net premium (taker buys minus sells: positive is net buying) and net_premium_usd. History from 2025-01-01 (SOL from 2026-01-01)',
+    desc: 'Deribit option flow of BTC (default), ETH or SOL, per expiry or per time bucket, then the window\'s total: trades, put_call_ratio, call and put premium in USD, call and put net premium (taker buys minus sells: positive is net buying) and net_premium_usd. History from 2024-12-03',
     options: [
       ['--by <b>', 'expiry (default: one row per expiry, soonest first) | time (one row per --interval bucket, newest first)'],
       ['--interval <i>', '1m | 5m | 15m | 1h (default) | 4h | 1d: the UTC bucket of --by time'],

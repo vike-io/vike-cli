@@ -217,7 +217,7 @@ Open interest and long/short: `vike-data md oi BTC --hours 24`, `md long-short B
 Further `md` commands:
 - `md funding-oi [symbol]`: each coin's funding averaged across venues by open interest (`rate_8h`, `apr`, `oi_usd`, `venues`).
 - `md basis [symbol]`: dated futures on binance, bybit, okx, deribit, gate and kraken, with `basis` against `--ref index|spot|perp` and `apr`, the cash-and-carry yield to expiry before fees (`null` under 2 days).
-- `md options-flow [symbol]`: Deribit option flow of BTC, ETH or SOL per expiry (`--by expiry`, the default) or per UTC bucket (`--by time --interval 1h`), then the window's `total`: `put_call_ratio`, call and put premium in USD, and the net premium (taker buys minus sells: positive is net buying). Default window: the last 24 hours; history from 2025-01-01 (SOL from 2026-01-01). The same answer as the MCP tool `options_flow`.
+- `md options-flow [symbol]`: Deribit option flow of BTC, ETH or SOL per expiry (`--by expiry`, the default) or per UTC bucket (`--by time --interval 1h`), then the window's `total`: `put_call_ratio`, call and put premium in USD, and the net premium (taker buys minus sells: positive is net buying). Default window: the last 24 hours; history from 2024-12-03. The same answer as the MCP tool `options_flow`.
 
 `md funding-now` rows also carry:
 - per venue: `avg_apr_7d`/`_30d`, `cum_1d`/`_7d`/`_30d` (settled funding) and `oi_usd`;

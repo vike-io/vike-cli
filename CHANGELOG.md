@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.26.1
+
+### Patch Changes
+
+- `md options-flow`: the help text and the vike skill say the history starts 2024-12-03 for BTC, ETH and SOL (the server's coverage since 2026-12-01).
+
 ## 0.26.0
 
 ### Minor Changes
