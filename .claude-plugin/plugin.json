@@ -1,0 +1,19 @@
+{
+  "name": "vike",
+  "version": "0.28.0",
+  "description": "Hyperliquid, Polymarket and on-chain wallet data for your agent: the Vike agent skills and the Vike MCP server (https://data.vike.io/mcp). Free, no signup: 50 requests a day, 400 with a free account.",
+  "author": {
+    "name": "Vike",
+    "url": "https://vike.io"
+  },
+  "homepage": "https://vike.io/data/",
+  "repository": "https://github.com/vike-io/vike-data-cli",
+  "license": "MIT",
+  "keywords": ["hyperliquid", "polymarket", "onchain", "wallets", "mcp", "trading"],
+  "mcpServers": {
+    "vike": {
+      "type": "http",
+      "url": "https://data.vike.io/mcp"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "vike-io",
+  "description": "Vike Data for Claude Code: Hyperliquid, Polymarket and on-chain wallet data.",
+  "owner": {
+    "name": "Vike",
+    "url": "https://vike.io"
+  },
+  "plugins": [
+    {
+      "name": "vike",
+      "source": "./",
+      "description": "Hyperliquid, Polymarket and on-chain wallet data for your agent: the Vike agent skills and the Vike MCP server. Free, no signup."
+    }
+  ]
+}
