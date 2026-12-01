@@ -36,13 +36,20 @@ npx skills add vike-io/vike-data-cli
 ## Quickstart
 
 ```bash
-vike-data login                                  # opens the browser: sign in on vike.io, click Allow
-vike-data doctor                                 # Node version, sign-in, MCP connectivity, tool list
-vike-data token search PEPE                      # first query
+vike-data token search PEPE                      # works with no account: 50 requests a day
 vike-data perp top-traders --window 7d           # Hyperliquid wallets ranked by PnL
 vike-data candles hl BTC --interval 1h --limit 48
 vike-data polymarket markets --category Crypto   # trending markets by 24h volume
+vike-data login                                  # 400 a day: opens the browser, sign in on vike.io, click Allow
+vike-data doctor                                 # Node version, credential, MCP connectivity, tool list
 ```
+
+**No account needed to start.** With no key and no sign-in, the first command gets a free anonymous
+token from the server (50 requests a day, reset at 00:00 UTC), saves it to `~/.vike/config.json` and
+says so once on stderr. When few requests are left, the server's warning is printed on stderr (stdout
+stays clean JSON); at the limit the command prints the server's message and exits with code 3.
+`vike-data login` (or `login --api-key`) gives 400 a day and replaces the anonymous token, which is
+claimed for your account. `VIKE_NO_ANON=1` turns the anonymous token off.
 
 `vike-data login` opens vike.io in your browser. Sign in (Google, GitHub, X or email; a new account is
 free), click **Allow**, and the CLI saves the sign-in to `~/.vike/config.json` and refreshes it by
@@ -61,8 +68,8 @@ sign-in. The config file is readable by your user only (mode 0600 on Linux and m
 permissions of your user profile).
 
 The CLI uses one credential: `VIKE_API_KEY` first, then `~/.vike/config.json`, which holds either a
-key (`login --api-key`) or the browser sign-in (`login`); saving one removes the other.
-`vike-data logout` removes it and revokes the browser sign-in on vike.io.
+key (`login --api-key`), the browser sign-in (`login`) or the anonymous token; saving a key or a sign-in
+removes the others. `vike-data logout` removes it and revokes the browser sign-in on vike.io.
 
 ## Free datasets
 
@@ -248,7 +255,9 @@ block in files it does not own.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `VIKE_API_KEY` | — | API key; wins over the saved key or browser sign-in |
+| `VIKE_API_KEY` | — | API key; wins over the saved key, browser sign-in or anonymous token |
+| `VIKE_NO_ANON=1` | anonymous token on | With no credential, fail ("Not signed in") instead of getting a free anonymous token |
+| `VIKE_ANON_SOURCE` | `cli` | Tag sent when the anonymous token is created (`[a-z0-9-]{1,40}`, e.g. a skill pack's name) |
 | `VIKE_MCP_URL` | `https://data.vike.io/mcp` | MCP endpoint override; `md` sends its REST calls to the same origin |
 | `VIKE_NO_TELEMETRY=1` or `DO_NOT_TRACK=1` | telemetry on | Turns off anonymous usage telemetry |
 | `VIKE_NO_UPDATE_CHECK=1` or `NO_UPDATE_NOTIFIER=1` | check on | Turns off the background npm update check |
