@@ -86,7 +86,7 @@ export async function callTool(toolName, args = {}, opts = {}) {
     throw new Error(`Bad response (HTTP ${resp.status}): ${text.slice(0, 200)}`);
   }
 
-  const refusal = anonRefusal(json);
+  const refusal = anonRefusal(json);      // before isError below: a refused anonymous token exits with code 3
   if (refusal) throw refusal;
   if (json.error) {
     const msg = json.error.message ?? 'Unknown MCP error';
