@@ -5,7 +5,7 @@
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { Command } from 'commander';
-import { registerMarketdata, markLegs, flowTable } from '../src/commands/md.js';
+import { registerMarketdata, markLegs, flowTable, venueFirst } from '../src/commands/md.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -32,6 +32,7 @@ async function run(args, { status = 200, body = { symbol: 'BTC', rows: [] } } = 
 describe('md', () => {
   it.each([
     [['funding', 'BTC'], '/v1/marketdata/perp/funding', { symbol: 'BTC' }],
+    [['funding', 'xyz:NVDA'], '/v1/marketdata/perp/funding', { symbol: 'xyz:NVDA' }],
     [['funding', 'BTC', '--exchange', 'binance', '--start', '2026-11-01', '--end', '2026-11-02', '--limit', '50'],
       '/v1/marketdata/perp/funding',
       { symbol: 'BTC', exchange: 'binance', start: '2026-11-01', end: '2026-11-02', limit: '50' }],
@@ -139,6 +140,18 @@ describe('markLegs (the table view; --json is untouched)', () => {
     expect(markLegs({ symbol: 'W', buy_exchange: 'gate', buy_market_status: null, buy_delist_ts: 1796688000,
       sell_exchange: 'kucoin', sell_market_status: null, sell_delist_ts: null }))
       .toEqual({ symbol: 'W', buy_exchange: 'gate (delisting 2026-12-08)', sell_exchange: 'kucoin' });
+  });
+});
+
+describe('venueFirst (the funding table view; --json is untouched)', () => {
+  it('puts venue_symbol right after exchange', () => {
+    expect(Object.keys(venueFirst({ ts: 1, exchange: 'hyperliquid', rate: 0.0001, venue_symbol: 'xyz:NVDA' })))
+      .toEqual(['ts', 'exchange', 'venue_symbol', 'rate']);
+  });
+
+  it('leaves a row without venue_symbol or exchange as it is (an arbitrage pair)', () => {
+    const row = { symbol: 'BTC', long_exchange: 'okx', short_exchange: 'gate' };
+    expect(venueFirst(row)).toBe(row);
   });
 });
 

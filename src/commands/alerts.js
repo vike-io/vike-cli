@@ -21,6 +21,8 @@ const TARGET_OPTIONS = [
   ['--direction <d>', 'hl_cohort_bias, pm_price_move: up | down | both (default both)'],
 ];
 
+const MAX_TRIGGERS_DAY = 'Your own daily cap: at most <n> notifications of this alert per UTC day, 1-10,000, e-mail and webhook alike (every event still reaches `alerts events`). Without it a token-wide transfer alert sends at most 10 a day, any other alert\'s webhook every event, and its e-mail stops after the 10th';
+
 // `--pnl-cohorts ''` clears the list: send [] (the server refuses ['']).
 const list = (v) => (Array.isArray(v) && v.every((x) => x === '') ? [] : v);
 
@@ -101,6 +103,7 @@ export function registerAlerts(program) {
   create
     .option('--channel <c...>', 'Notification channel(s): email, webhook, for every alert type (or none: read them with `alerts events`)')
     .option('--cooldown <min>', 'Token-wide transfer alerts: minimum gap between notifications (minutes)', '60')
+    .option('--max-triggers-day <n>', MAX_TRIGGERS_DAY)
     .option('--json', 'Emit JSON')
     .action(async (opts) => {
       try {
@@ -114,6 +117,7 @@ export function registerAlerts(program) {
           ...targetArgs(opts),
           channels: opts.channel,
           cooldown_minutes: parseInt10(opts.cooldown, 60),
+          max_triggers_day: opts.maxTriggersDay,
         });
         emit(r, opts);
       } catch (err) { emitError(err, opts); }
@@ -131,6 +135,7 @@ export function registerAlerts(program) {
   edit
     .option('--channel <c...>')
     .option('--cooldown <min>')
+    .option('--max-triggers-day <n>', `${MAX_TRIGGERS_DAY}. '' or 0 removes it`)
     .option('--active <bool>', 'Pause/resume (true|false)')
     .option('--json', 'Emit JSON')
     .action(async (alertId, opts) => {
@@ -143,6 +148,7 @@ export function registerAlerts(program) {
         if (opts.maxUsd !== undefined) payload.max_value_usd = opts.maxUsd;
         if (opts.channel !== undefined) payload.channels = list(opts.channel);
         if (opts.cooldown !== undefined) payload.cooldown_minutes = opts.cooldown;
+        if (opts.maxTriggersDay !== undefined) payload.max_triggers_day = opts.maxTriggersDay;
         if (opts.active !== undefined) payload.is_active = parseBool(opts.active, true);
         const r = await callTool('alerts_edit', payload);
         emit(r, opts);

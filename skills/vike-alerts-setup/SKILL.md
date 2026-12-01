@@ -12,7 +12,7 @@ allowed-tools: Bash(vike-data:*)
 vike-data alerts channels --json
 ```
 
-Returns enabled email + webhook channels. **A channel kind the user has no enabled channel of is dropped from a transfer alert, and a transfer alert left with no channel e-mails the account address.** Whatever the channels, every match is recorded and read with `vike-data alerts events` (kept 15 days). A Hyperliquid or Polymarket alert is delivered by `--channel email` (one mail per pass listing its events; after 10 events in a UTC day no more mail, except `hl_wallet`), by a registered webhook (`vike-alerts-webhook`; asking for one the user has not registered is an error), or only read with `alerts events`.
+Returns enabled email + webhook channels. **A channel kind the user has no enabled channel of is dropped from a transfer alert, and a transfer alert left with no channel e-mails the account address.** Whatever the channels, every match is recorded and read with `vike-data alerts events` (kept 15 days). A Hyperliquid or Polymarket alert is delivered by `--channel email` (one mail per pass listing its events; after 10 events in a UTC day no more mail, except `hl_wallet`, unless `--max-triggers-day` sets the alert's own cap), by a registered webhook (`vike-alerts-webhook`; asking for one the user has not registered is an error), or only read with `alerts events`.
 
 ## CRUD
 
@@ -36,6 +36,12 @@ vike-data alerts create \
 ```
 
 Required: `--label`. Transfer alerts: `--token`, `--chain eth|bsc|base|hyperevm` (default eth), `--min-usd`, `--max-usd`, `--address 0x...` with `--address-role any|from|to` to watch ONE wallet, `--channel email webhook`.
+
+Every alert type takes `--max-triggers-day <n>` (1 to 10,000): at most n notifications of this alert per UTC day, e-mail and webhook alike, counted per event (a wallet-orders check is one); every event past it still reaches `alerts events`. Without it a token-wide transfer alert sends at most 10 a day, any other alert's webhook gets every event, and its e-mail stops after its 10th event of the day. Use it when the user says "no more than N a day".
+
+```bash
+vike-data alerts create --label "Whale fills" --type hl_wallet --wallet 0x... --channel webhook --max-triggers-day 20
+```
 
 ```bash
 # One wallet: every transfer it receives on base (no cooldown, no daily cap)
@@ -85,6 +91,8 @@ vike-data alerts edit 42 --min-usd 5000000          # raise threshold
 vike-data alerts edit 42 --active false             # pause
 vike-data alerts edit 42 --channel email webhook    # both channels
 vike-data alerts edit 42 --address ''               # drop the wallet condition
+vike-data alerts edit 42 --max-triggers-day 50      # at most 50 notifications a UTC day
+vike-data alerts edit 42 --max-triggers-day ''      # remove the cap ('' or 0): back to the default above
 ```
 
 ### Events (what fired, and each delivery's status, kept 15 days)
