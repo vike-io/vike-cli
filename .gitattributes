@@ -1,0 +1,2 @@
+# The Claude Code plugin's MCP headers helper is a batch file and an sh script in one: sh needs LF (cmd reads it too).
+scripts/mcp-headers.cmd text eol=lf

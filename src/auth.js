@@ -174,10 +174,12 @@ export function authHeaders(c) {
 }
 
 // A refusal of an anonymous token (its daily limit, the global cap, a tool it may not call, no new token for this
-// address), as the HTTP body or under a JSON-RPC error's `data`: an error with the server's own text and exit code 3,
-// never retried. null for any other answer.
+// address): the HTTP body, a tool result's `structuredContent` (isError: how the MCP server refuses a tool), or a
+// JSON-RPC error's `data` (older servers). An error with the server's own text and exit code 3, never retried. null for
+// any other answer.
 export function anonRefusal(body) {
-  const e = [body, body?.error?.data].find((x) => typeof x?.error === 'string' && x.error.startsWith('anon_'));
+  const tool = body?.result?.isError ? body.result.structuredContent : undefined;
+  const e = [body, tool, body?.error?.data].find((x) => typeof x?.error === 'string' && x.error.startsWith('anon_'));
   return e ? Object.assign(new Error(e.message ?? e.error), { exitCode: ANON_EXIT_CODE }) : null;
 }
 

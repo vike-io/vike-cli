@@ -250,8 +250,11 @@ describe('notices and limits', () => {
 
   it.each([
     ['an HTTP 429 body', (body) => reply(429, body)],
-    ['a JSON-RPC error with the body in data', (body) => reply(200, {
+    ['a JSON-RPC error with the body in data (older servers)', (body) => reply(200, {
       jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'Anonymous daily limit', data: body },
+    })],
+    ['a tool result with isError and the body in structuredContent', (body) => reply(200, {
+      jsonrpc: '2.0', id: 1, result: { isError: true, content: [text(body.message)], structuredContent: body },
     })],
   ])('the daily limit as %s: the message on stderr, exit code 3, not retried', async (_, shape) => {
     anonConfig();
@@ -265,6 +268,38 @@ describe('notices and limits', () => {
     expect(errors.mock.calls.map(([line]) => line)).toEqual([`vike: ${LIMIT_TEXT}`]);
     expect(JSON.parse(stdout()[0])).toEqual({ error: LIMIT_TEXT });     // stdout stays JSON
     expect(process.exitCode).toBe(ANON_EXIT_CODE);
+  });
+
+  it.each([
+    ['a tool result with isError (HTTP 200)', 200, (body) => ({
+      jsonrpc: '2.0', id: 1, result: { isError: true, content: [text(body.message)], structuredContent: body },
+    })],
+    ['HTTP 403 with a JSON-RPC error (older servers)', 403, (body) => ({
+      jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'Forbidden', data: body },
+    })],
+  ])('MCP: a tool the anonymous token may not call, as %s: the server message, exit code 3, asked once', async (_, status, shape) => {
+    anonConfig();
+    const message = 'Sign in to use this tool.\nRun `vike-data login` (free, 400 a day).';
+    const fetchMock = mockFetch(() => reply(status, shape({
+      error: 'anon_scope', message, signup_url: SIGNUP, login_command: 'vike-data login',
+    })));
+    await expect(callTool('hl_trader_fills', {})).rejects.toMatchObject({ message, exitCode: ANON_EXIT_CODE });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('MCP: any other tool error (isError) keeps exit code 1, an anon_ field outside an error is data', async () => {
+    anonConfig();
+    mockFetch(() => reply(200, {
+      jsonrpc: '2.0', id: 1, result: { isError: true, content: [text('{"error":"unknown symbol"}')], structuredContent: { error: 'unknown symbol' } },
+    }));
+    const err = await callTool('hl_market', {}).catch((e) => e);
+    expect(err.message).toBe('unknown symbol');
+    expect(err.exitCode).toBeUndefined();
+
+    mockFetch(() => reply(200, {
+      jsonrpc: '2.0', id: 1, result: { content: [text('{"ok":1}')], structuredContent: { error: 'anon_scope' } },
+    }));
+    expect(await callTool('hl_market', {})).toEqual({ ok: 1 });
   });
 
   it('REST: a refused scope (403 anon_scope) is the same refusal', async () => {

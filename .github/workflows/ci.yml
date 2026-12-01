@@ -24,3 +24,16 @@ jobs:
       # Low/medium are reported via the weekly Dependabot PRs.
       - run: npm audit --omit=dev --audit-level=high   # shipped deps only; the advisories are all in dev-only @changesets/cli
         continue-on-error: false
+
+  # The Claude Code plugin's MCP headers helper as Claude Code runs it on Windows: the plugin.json command through
+  # cmd.exe, from a plugin path with a space in it. Config-present cases only: nothing is fetched.
+  plugin-helper-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run tests/mcp-headers.test.js -t "cmd.exe"

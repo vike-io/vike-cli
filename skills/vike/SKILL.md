@@ -38,7 +38,7 @@ Hard rules — agents that violate these produce wrong answers. Read once, apply
 
 Use the first of these that is available, in this order:
 
-1. **Vike MCP tools.** If your tools include the `vike` MCP server (the Claude Code plugin `vike@vike-io` adds it and signs in by itself), call the tool named in Step 2 directly, with the arguments in its schema. Skip Step 1.
+1. **Vike MCP tools.** If your tools include the `vike` MCP server (the Claude Code plugin `vike@vike-io` adds it, and it works without signing in: 50 requests a day on a free anonymous token; for 400 run `vike-data login`, after which Claude Code's own sign-in to the server applies, as it does whenever no anonymous token is saved), call the tool named in Step 2 directly, with the arguments in its schema. Skip Step 1.
 2. **The CLI.** If `vike-data` is on PATH (`vike-data --version`), follow Step 1 onwards. It needs no account: it gets a free anonymous token by itself.
 3. **curl** (macOS, Linux, Windows 10+; no Node needed). On Windows run `curl.exe`; if the shell strips the JSON quotes (Windows PowerShell 5.1), put the body in a file and send `-d @body.json`.
    - The credential: `VIKE_API_KEY` if set, else `api_key` or `anon_token` from `~/.vike/config.json` (Windows: `%USERPROFILE%\.vike\config.json`). If there is none, get a free anonymous token:
