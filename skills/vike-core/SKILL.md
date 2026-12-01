@@ -27,17 +27,21 @@ npm install -g @vike-io/cli
 ## Authenticate (one of these)
 
 ```bash
-vike-data init                          # interactive: prompt for API key + verify
-vike-data login --api-key vk_...        # non-interactive
-export VIKE_API_KEY=vk_...         # env (wins over saved config)
+vike-data login                         # opens the browser: sign in on vike.io, click Allow (waits up to 5 min)
+vike-data login --api-key vk_...        # or save an API key (servers, CI: no browser needed)
+export VIKE_API_KEY=vk_...         # env (wins over the saved key or sign-in)
+vike-data init                          # interactive: prompt for an API key + verify
 ```
 
-Get an API key at https://vike.io/account?tab=api-keys
+The browser sign-in is saved to `~/.vike/config.json` and refreshed by itself. The browser returns to
+`http://127.0.0.1:<port>` on the machine running `vike-data login`: on a machine with no browser, use an API key
+(https://vike.io/account?tab=api-keys), or `vike-data login --no-browser` plus `ssh -L <port>:127.0.0.1:<port>`.
 
 ## Verify
 
 ```bash
-vike-data doctor                        # Node version + API key (masked, with its source) + endpoint reachability + tool count
+vike-data doctor                        # Node version + sign-in or API key (masked, with its source) + endpoint reachability + tool count
+vike-data whoami                        # which credential is in use: auth oauth | api_key, masked
 vike-data schema --pretty               # every MCP tool with its parameters
 vike-data --help                        # command list; add --help to any command for its flags
 ```
@@ -52,7 +56,8 @@ vike-data --help                        # command list; add --help to any comman
 
 ## Errors
 
-- `No API key` → run `vike-data init` or set `VIKE_API_KEY`.
+- `Not signed in` → run `vike-data login` (browser), or `vike-data login --api-key <key>` / set `VIKE_API_KEY`.
+- `The vike.io sign-in has expired or was revoked` → run `vike-data login` again.
 - `MCP error -32000: Hourly rate limit exceeded` → you hit the per-key cap of 20,000 requests per rolling hour; the window slides, so capacity returns continuously.
 - `Network error` / timeout → check `vike-data doctor`; the endpoint is `https://data.vike.io/mcp`.
 - `503` from a tool → upstream data source temporarily down; retry in 30s.

@@ -1,5 +1,5 @@
 import { URL } from 'node:url';
-import { requireApiKey, getEndpoint } from './auth.js';
+import { requireCredential, authHeaders, getEndpoint } from './auth.js';
 import { readPackageVersion } from './util.js';
 
 // The installed package's own version: npm_package_version is set only under `npm run`.
@@ -38,25 +38,30 @@ async function send(endpoint, apiKey, init, timeoutMs) {
   }
 }
 
-export async function callTool(toolName, args = {}, opts = {}) {
-  const apiKey = opts.apiKey ?? requireApiKey();
-  const endpoint = opts.endpoint ?? getEndpoint();
-  const timeoutMs = opts.timeoutMs ?? 60_000;
+// One authenticated request: a key in X-API-KEY (opts.apiKey, or the saved credential), a browser login's token as a
+// bearer. A bearer refused with 401 is refreshed and the request sent once more.
+async function authed(url, init, opts) {
+  let cred = opts.apiKey ? { type: 'api_key', value: opts.apiKey } : await requireCredential();
+  for (let retried = false; ; retried = true) {
+    const resp = await send(url, cred.value, {
+      ...init, headers: { ...init.headers, ...authHeaders(cred), 'User-Agent': USER_AGENT },
+    }, opts.timeoutMs ?? 60_000);
+    if (resp.status !== 401 || cred.type !== 'oauth' || retried) return resp;
+    cred = await requireCredential({ stale: cred.value });
+  }
+}
 
+export async function callTool(toolName, args = {}, opts = {}) {
   // argsText: the caller's own JSON object text, sent byte for byte (a 77-digit number is not rounded).
   const envelope = JSON.stringify({ jsonrpc: '2.0', id: nextId(), method: 'tools/call' });
   const body = `${envelope.slice(0, -1)},"params":{"name":${JSON.stringify(toolName)},`
     + `"arguments":${opts.argsText ?? JSON.stringify(args)}}}`;
 
-  const resp = await send(endpoint, apiKey, {
+  const resp = await authed(opts.endpoint ?? getEndpoint(), {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-API-KEY': apiKey,
-      'User-Agent': USER_AGENT,
-    },
+    headers: { 'Content-Type': 'application/json' },
     body,
-  }, timeoutMs);
+  }, opts);
 
   const text = await resp.text();
   let json;
@@ -82,16 +87,13 @@ export async function callTool(toolName, args = {}, opts = {}) {
   return opts.raw ? content : parsed;
 }
 
-// GET one REST route (`/v1/...`) on the MCP endpoint's origin with the same key; an unset param is not sent.
+// GET one REST route (`/v1/...`) on the MCP endpoint's origin with the same credential; an unset param is not sent.
 export async function getRest(path, params = {}, opts = {}) {
-  const apiKey = opts.apiKey ?? requireApiKey();
   const url = new URL(path, opts.endpoint ?? getEndpoint());
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined) url.searchParams.set(k, v);
   }
-  const resp = await send(url.href, apiKey, {
-    headers: { 'X-API-KEY': apiKey, 'User-Agent': USER_AGENT },
-  }, opts.timeoutMs ?? 60_000);
+  const resp = await authed(url.href, { headers: {} }, opts);
 
   const text = await resp.text();
   let json;
@@ -107,35 +109,30 @@ export async function getRest(path, params = {}, opts = {}) {
 }
 
 export async function listTools(opts = {}) {
-  const apiKey = opts.apiKey ?? requireApiKey();
-  const endpoint = opts.endpoint ?? getEndpoint();
   const body = {
     jsonrpc: '2.0',
     id: nextId(),
     method: 'tools/list',
     params: {},
   };
-  const resp = await post(endpoint, apiKey, {
+  const resp = await authed(opts.endpoint ?? getEndpoint(), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-API-KEY': apiKey, 'User-Agent': USER_AGENT },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  });
+  }, opts);
   const json = await resp.json();
   if (json.error) throw new Error(json.error.message);
   return json.result?.tools ?? [];
 }
 
 export async function ping(opts = {}) {
-  // /mcp authenticates every method, initialize included: no key gets a
-  // JSON-RPC "Invalid or missing API key" error (soon HTTP 401), so fail early.
-  const endpoint = opts.endpoint ?? getEndpoint();
-  const apiKey = opts.apiKey ?? requireApiKey();
-  const resp = await post(endpoint, apiKey, {
+  // No credential fails early: doctor and init use ping to check the credential, not only the endpoint.
+  const resp = await authed(opts.endpoint ?? getEndpoint(), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-API-KEY': apiKey, 'User-Agent': USER_AGENT },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       jsonrpc: '2.0', id: nextId(), method: 'initialize', params: {},
     }),
-  });
+  }, opts);
   return { status: resp.status, body: await resp.json() };
 }

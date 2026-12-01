@@ -5,7 +5,7 @@ description: "Use this skill whenever the user asks any question about on-chain 
 
 # vike — on-chain, perps and prediction-market data
 
-This skill is for anyone who asks an AI agent about crypto data: who is buying a token, what a wallet holds, what Hyperliquid or Polymarket traders are doing right now. It tells the agent which vike tool answers which question and how to read the result, so it does not guess or invent numbers. It reads its data from vike.io and needs a free vike API key.
+This skill is for anyone who asks an AI agent about crypto data: who is buying a token, what a wallet holds, what Hyperliquid or Polymarket traders are doing right now. It tells the agent which vike tool answers which question and how to read the result, so it does not guess or invent numbers. It reads its data from vike.io and needs a free vike.io account (`vike-data login`) or API key.
 
 What the platform has: wallet and token analytics on Ethereum, BSC, Base and HyperEVM (each tool's chain list is under "What each tool really returns"), multi-source wallet labels, CEX perpetual funding and cross-venue spreads, Hyperliquid wallets, cohorts, leaderboards, liquidations, markets, builders, vaults and candles, Polymarket markets, traders, tape, order books, settlements and the Parquet archive, Predict.fun (BNB Chain) markets, order books, on-chain fills, wallet positions and P&L, USDT deposits and withdrawals and its leaderboard, transfer, Hyperliquid and Polymarket alerts, and live event streams over WebSocket. 84 tools in one MCP server.
 
@@ -14,7 +14,7 @@ What the platform has: wallet and token analytics on Ethereum, BSC, Base and Hyp
 
 ## What it does and who it is for
 
-It is for traders, researchers and developers who use an AI agent to look at crypto data. With this skill the agent knows which vike tool to call for wallets, tokens, smart money, Hyperliquid perps, Polymarket markets and alerts. It also knows how to read each answer and what the tools cannot do, so it reports real numbers instead of guesses. The data comes from vike.io and a free vike API key is needed.
+It is for traders, researchers and developers who use an AI agent to look at crypto data. With this skill the agent knows which vike tool to call for wallets, tokens, smart money, Hyperliquid perps, Polymarket markets and alerts. It also knows how to read each answer and what the tools cannot do, so it reports real numbers instead of guesses. The data comes from vike.io and a free vike.io account (`vike-data login`) or API key is needed.
 
 ---
 
@@ -43,22 +43,24 @@ Follow this decision tree **before every session**. Do not skip to Step 2 until 
    ├── YES → continue
    └── NO  → `npm install -g @vike-io/cli`
 
-2. Is $VIKE_API_KEY set OR has the user run `vike-data init` / `vike-data login` already?
-   ├── YES → run `vike-data doctor` to verify the key + endpoint reachability. Proceed.
+2. Is $VIKE_API_KEY set OR has the user run `vike-data login` / `vike-data init` already? (`vike-data whoami`)
+   ├── YES → run `vike-data doctor` to verify the sign-in or key + endpoint reachability. Proceed.
    └── NO  → prompt the user (see Setup below).
 ```
 
 ### Setup
 
-If the user has no API key yet, tell them:
+If the user is not signed in yet, tell them:
 
-> **To use vike, you'll need a free API key:**
+> **To use vike, you'll need a free vike.io account:**
 >
-> 1. Visit https://vike.io/account?tab=api-keys&utm_source=skill&utm_medium=ai&utm_campaign=cli_skill, sign in, and copy a key (starts with `vk_`).
-> 2. Save it: `vike-data login --api-key vk_...` (or `export VIKE_API_KEY=vk_...`).
+> 1. Run `vike-data login`. It opens vike.io in your browser: sign in (Google, GitHub, X or email) and click **Allow**. The CLI saves the sign-in and refreshes it by itself.
+> 2. No browser on this machine (a server, a container)? Get a key at https://vike.io/account?tab=api-keys&utm_source=skill&utm_medium=ai&utm_campaign=cli_skill (starts with `vk_`) and run `vike-data login --api-key vk_...` (or `export VIKE_API_KEY=vk_...`).
 > 3. Verify: `vike-data doctor`.
 >
 > One key gets 20,000 requests per rolling hour, shared by the MCP server and the REST API.
+
+`vike-data login` waits up to 5 minutes for the user to finish in the browser: run it in the foreground and ask the user to complete the sign-in, do not retry it in a loop.
 
 If using the MCP server directly (without the CLI), authenticate with the key in this header:
 ```

@@ -10,7 +10,8 @@ allowed-tools: Bash(vike-data:*)
 vike-data stream <hl|hl-cohorts|onchain|polymarket> --channel <channel...> [--filter key=value ...] [--cursor <cursor>]
 ```
 
-Connects to `wss://stream.vike.io/v1/stream/<path>` with the API key in the `X-API-KEY` header, subscribes once per
+Connects to `wss://stream.vike.io/v1/stream/<path>` with the CLI's credential (an API key in the `X-API-KEY` header, or
+the `vike-data login` browser sign-in as a bearer token, refreshed before each reconnect), subscribes once per
 `--channel`, and prints one JSON object per line on stdout: every `event` frame and every `gap` frame, exactly as the
 server sent them. Status lines (subscribed, reconnecting, errors) go to stderr. It runs until Ctrl-C.
 
@@ -111,7 +112,7 @@ the `hl.fills` default `min_usd` of 1000 added) or the server's error naming the
 
 ## One connection per key
 
-On each path, one API key holds one connection; an account holds at most 3. A second program on the same key and
+On each path, one API key (or one browser sign-in) holds one connection; an account holds at most 3. A second program on the same key and
 path takes over, and the first exits with `replaced (4410)` and does not reconnect (two programs reconnecting would
 take the connection from each other forever). Give each program its own key (`VIKE_API_KEY=... vike-data stream ...`).
 `vike-data stream connections` shows which of your connections closed which.

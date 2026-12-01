@@ -1,5 +1,5 @@
 import WebSocket from 'ws';
-import { requireApiKey } from '../auth.js';
+import { requireCredential, authHeaders } from '../auth.js';
 import { USER_AGENT, callTool, redact } from '../mcp-client.js';
 import { emit, emitError } from '../format.js';
 import { addTool } from './tool-command.js';
@@ -49,15 +49,16 @@ const MAX_CATCHUP_RETRIES = 5;      // then the subscription continues from now 
 // Run the subscriptions until a close the CLI must not retry; resolves to the exit code. Events and gap frames go
 // to `out` as received (one JSON object per line, so 64-bit integers stay exact); `out` returning false (stdout
 // full) pauses the socket until `drain` calls back. Status lines go to `log`. Every other end reconnects with the
-// last cursor of each subscription.
+// last cursor of each subscription. `auth`: the credential's headers; `reauth`, if given, gives them again before each
+// reconnect (a browser login's token lives an hour and is refreshed when due).
 export async function runStream({
-  url, apiKey, subs, out, log,
+  url, auth, reauth, subs, out, log,
   drain = (cb) => cb(),
   WebSocketImpl = WebSocket,
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
 }) {
   const cursors = new Map(subs.filter((s) => s.cursor).map((s) => [s.id, s.cursor]));
-  const ctx = { url, headers: { 'X-API-KEY': apiKey, 'User-Agent': USER_AGENT }, subs, cursors,
+  const ctx = { url, headers: { ...auth, 'User-Agent': USER_AGENT }, subs, cursors,
     catchups: new Map(), out, drain, log, sleep, WS: WebSocketImpl };
   let failures = 0;
   for (;;) {
@@ -68,6 +69,13 @@ export async function runStream({
     // that keeps failing (stream restarting) retries at once, then after 1, 2, 4 ... 15 s.
     const wait = r.opened ? 1000 : failures > 1 ? backoff(failures - 1) : 0;
     if (wait) await sleep(wait);
+    if (reauth) {
+      try {
+        ctx.headers = { ...(await reauth()), 'User-Agent': USER_AGENT };
+      } catch (err) {
+        log(`could not refresh the sign-in (${err.message}); connecting with the current token`);
+      }
+    }
   }
 }
 
@@ -124,7 +132,8 @@ function session({ url, headers, subs, cursors, catchups, out, drain, log, sleep
         }
       });
     });
-    ws.on('error', (err) => { if (!done) log(`connection error: ${redact(err.message, headers['X-API-KEY'])}`); });
+    const secret = headers['X-API-KEY'] ?? headers.Authorization?.slice('Bearer '.length);
+    ws.on('error', (err) => { if (!done) log(`connection error: ${redact(err.message, secret)}`); });
     ws.on('open', () => {
       opened = true;
       alive();
@@ -244,7 +253,8 @@ export function registerStream(program) {
         log(`one connection per key on each address: another program streaming ${path} with this key replaces this one`);
         process.exitCode = await runStream({
           url: `wss://stream.vike.io/v1/stream/${path}`,
-          apiKey: requireApiKey(),
+          auth: authHeaders(await requireCredential()),
+          reauth: async () => authHeaders(await requireCredential()),
           subs,
           out: (line) => process.stdout.write(line + '\n'),
           drain: (cb) => process.stdout.once('drain', cb),

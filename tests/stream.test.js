@@ -35,7 +35,7 @@ function start(subs, { full = false } = {}) {
   };
   const done = runStream({
     url: 'wss://stream.invalid/v1/stream/hl',
-    apiKey: 'vk_test',
+    auth: { 'X-API-KEY': 'vk_test' },
     subs,
     out: (line) => { out.push(line); return !full; },
     drain: (cb) => drains.push(cb),

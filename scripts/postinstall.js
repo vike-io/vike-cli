@@ -26,12 +26,12 @@ try {
     '  @vike-io/cli installed.',
     '',
     '  Next steps:',
-    '    vike-data init                  — interactive setup',
+    '    vike-data login                 — sign in with your browser',
     '    vike-data doctor                — verify your install',
     '    vike-data token search BTC      — your first query',
     '',
     '  Docs:    https://vike.io/data/',
-    '  API key: https://vike.io/account?tab=api-keys',
+    '  No browser? An API key: https://vike.io/account?tab=api-keys, then vike-data login --api-key <key>',
     '',
   ];
   process.stdout.write(lines.join('\n'));
