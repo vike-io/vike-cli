@@ -16,8 +16,9 @@ for personal use), **Predict.fun** (prediction markets on BNB Chain: markets, or
 with its wallet, per-wallet positions and P&L, and a wallet leaderboard), and **labelled EVM wallets** on Ethereum and BNB Chain, with Base and HyperEVM
 for the wallet and token tools. The same data is served three ways: an **MCP server** at `https://data.vike.io/mcp` (the one
 this CLI calls), a **REST API** at `https://data.vike.io/v1/`, and the **Parquet archive** at
-`https://data.vike.io/archive/`. A key allows 20,000 requests an hour, and an account can hold up
-to 5 keys; archive downloads are not counted. The archive manifest and a sample market need no key
+`https://data.vike.io/archive/`. No account: 50 requests a day. Free account (`vike-data login`): 400
+requests a day. Paid plans: https://vike.io/pricing. An account can hold up to 5 keys; archive downloads
+are not counted. The archive manifest and a sample market need no key
 at all. Derivatives market data from centralised exchanges (perp funding, cross-venue spreads, open
 interest, long/short, liquidations, a carry screener, dated-futures basis, Deribit option flow) is served at
 `https://data.vike.io/v1/marketdata/` (`vike-data md`).
@@ -36,13 +37,20 @@ npx skills add vike-io/vike-data-cli
 ## Quickstart
 
 ```bash
-vike-data login                                  # opens the browser: sign in on vike.io, click Allow
-vike-data doctor                                 # Node version, sign-in, MCP connectivity, tool list
-vike-data token search PEPE                      # first query
+vike-data token search PEPE                      # works with no account: 50 requests a day
 vike-data perp top-traders --window 7d           # Hyperliquid wallets ranked by PnL
 vike-data candles hl BTC --interval 1h --limit 48
 vike-data polymarket markets --category Crypto   # trending markets by 24h volume
+vike-data login                                  # 400 a day: opens the browser, sign in on vike.io, click Allow
+vike-data doctor                                 # Node version, credential, MCP connectivity, tool list
 ```
+
+**No account needed to start.** With no key and no sign-in, the first command gets a free anonymous
+token from the server (50 requests a day, reset at 00:00 UTC), saves it to `~/.vike/config.json` and
+says so once on stderr. When few requests are left, the server's warning is printed on stderr (stdout
+stays clean JSON); at the limit the command prints the server's message and exits with code 3.
+`vike-data login` (or `login --api-key`) gives 400 a day and replaces the anonymous token, which is
+claimed for your account. `VIKE_NO_ANON=1` turns the anonymous token off.
 
 `vike-data login` opens vike.io in your browser. Sign in (Google, GitHub, X or email; a new account is
 free), click **Allow**, and the CLI saves the sign-in to `~/.vike/config.json` and refreshes it by
@@ -61,8 +69,8 @@ sign-in. The config file is readable by your user only (mode 0600 on Linux and m
 permissions of your user profile).
 
 The CLI uses one credential: `VIKE_API_KEY` first, then `~/.vike/config.json`, which holds either a
-key (`login --api-key`) or the browser sign-in (`login`); saving one removes the other.
-`vike-data logout` removes it and revokes the browser sign-in on vike.io.
+key (`login --api-key`), the browser sign-in (`login`) or the anonymous token; saving a key or a sign-in
+removes the others. `vike-data logout` removes it and revokes the browser sign-in on vike.io.
 
 ## Free datasets
 
@@ -74,7 +82,7 @@ key (`login --api-key`) or the browser sign-in (`login`); saving one removes the
 | **Hyperliquid cohorts** `/v1/hyperliquid/coins/{coin}/cohort-metrics` | Long vs short per cohort, hourly, up to 8,760 hours in one request. Axes: `size` (account value, shrimp to 4x whale), `tier` (position notional), `pnl` (realized-PnL percentile), `pnl_abs` (PnL in dollars). `labelBasis=point_in_time` grades each hour with the label it had then (from 2026-04-07). | free key | [hl-cohorts](https://vike.io/data/hl-cohorts) |
 | **Hyperliquid API** `/v1/hyperliquid` | Trader rankings and leaderboards, 5-minute position snapshots kept for a year, wallet fills, funding and ledger, standing orders and the order book (perp and spot), order walls and fake walls, squeeze maps, liquidations (inferred from snapshots), builders, candles since the start of 2026; closed bars also stream live as the `hl.candles` channel of `wss://stream.vike.io/v1/stream/hl` | free key | [hyperliquid](https://vike.io/data/hyperliquid) |
 | **Predict.fun API** `/v1/predictfun` | Prediction markets on BNB Chain: a venue overview, the market catalog with 24h volume, one market's outcomes and stats, the newest recorded order book (the ~1,000 most active open markets), every on-chain fill with the wallet behind it, per-wallet positions and P&L, and a leaderboard of every wallet by realized and unrealized P&L, volume and fills | free key | [predictfun](https://vike.io/predictfun) |
-| **Event streams** `wss://stream.vike.io/v1/stream/<path>` | Live events with a resume cursor on four paths: `hl` (fills, liquidations, positions, top-10 positions per coin, closed trades, liquidation risk, order walls, candles, TWAPs, ledger, leverage changes, funding), `hl-cohorts` (cohort flow, indices, cohort bias, cohort leverage), `onchain` (transfers on eth, bsc, base, hyperevm), `polymarket` (trades, wallet position changes, resolutions, price moves, new markets). `vike-data stream` reads them; `vike-data stream info` lists every channel and filter. Connections are not counted against the hourly limit. | free key | [stream channels](https://vike.io/docs/data/reference/stream-channels) |
+| **Event streams** `wss://stream.vike.io/v1/stream/<path>` | Live events with a resume cursor on four paths: `hl` (fills, liquidations, positions, top-10 positions per coin, closed trades, liquidation risk, order walls, candles, TWAPs, ledger, leverage changes, funding), `hl-cohorts` (cohort flow, indices, cohort bias, cohort leverage), `onchain` (transfers on eth, bsc, base, hyperevm), `polymarket` (trades, wallet position changes, resolutions, price moves, new markets). `vike-data stream` reads them; `vike-data stream info` lists every channel and filter. Connections are not counted against the request limit. | free key | [stream channels](https://vike.io/docs/data/reference/stream-channels) |
 | **On-chain API** `/v1/onchain` | Wallet summaries, transactions, counterparties, PnL, address labels with per-source provenance, token holders and transfers. Ethereum on every route, BNB Chain on the wallet and token-flow routes, Base on token transfers. | free key | [onchain](https://vike.io/data/onchain) |
 
 Direct links that need no key:
@@ -114,7 +122,8 @@ Full catalog: [vike.io/data/datasets](https://vike.io/data/datasets) · field re
 ## MCP server
 
 The crypto data MCP server is `https://data.vike.io/mcp` (Streamable HTTP, JSON-RPC 2.0), keyed with
-the same `X-API-KEY`. MCP and REST calls share one hourly counter.
+the same `X-API-KEY`. MCP and REST calls share one counter: no account 50 requests a day, free account 400 a day, paid
+plans at https://vike.io/pricing.
 
 ```bash
 # Claude Code
@@ -248,7 +257,9 @@ block in files it does not own.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `VIKE_API_KEY` | — | API key; wins over the saved key or browser sign-in |
+| `VIKE_API_KEY` | — | API key; wins over the saved key, browser sign-in or anonymous token |
+| `VIKE_NO_ANON=1` | anonymous token on | With no credential, fail ("Not signed in") instead of getting a free anonymous token |
+| `VIKE_ANON_SOURCE` | `cli` | Tag sent when the anonymous token is created (`[a-z0-9-]{1,40}`, e.g. a skill pack's name) |
 | `VIKE_MCP_URL` | `https://data.vike.io/mcp` | MCP endpoint override; `md` sends its REST calls to the same origin |
 | `VIKE_NO_TELEMETRY=1` or `DO_NOT_TRACK=1` | telemetry on | Turns off anonymous usage telemetry |
 | `VIKE_NO_UPDATE_CHECK=1` or `NO_UPDATE_NOTIFIER=1` | check on | Turns off the background npm update check |
