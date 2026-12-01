@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.31.0
+
+### Minor Changes
+
+- 392e020: The Claude Code plugin's MCP server works without signing in.
+  
+  - **`headersHelper` on the `vike` MCP server** (`.claude-plugin/plugin.json`): before it connects, Claude Code runs `scripts/mcp-headers.cmd`, which sends the key or the free anonymous token from `~/.vike/config.json` as `X-API-KEY`. With no config file it gets a free anonymous token (`POST /v1/anon`, source `claude-code-plugin`) and saves it in a new `~/.vike/config.json`, which the CLI then shares (50 requests a day). A config holding the CLI's browser sign-in, or any failure, sends no header, and Claude Code's own sign-in (400 a day) works as before. An existing config file is never written.
+  - **One helper for every OS, no Node needed.** The file is a batch file and an sh script at once: Claude Code runs helpers through `cmd.exe` on Windows (it hands over to `scripts/mcp-headers.ps1`, Windows PowerShell 5.1) and through `sh` with `curl` on macOS and Linux.
+
+### Patch Changes
+
+- 392e020: A tool the free anonymous token may not call is refused the new way: the MCP server answers with a tool result (`isError`, the refusal in `structuredContent`, `error: "anon_scope"`) instead of HTTP 403. The CLI still prints the server's message and exits with code 3; the older shapes (HTTP 403, a JSON-RPC error's `data`) still work.
+
 ## 0.30.0
 
 ### Minor Changes
