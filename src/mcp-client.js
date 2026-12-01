@@ -53,7 +53,7 @@ function showNotice(text) {
 export function resetNotice() { noticeShown = false; }
 
 // One authenticated request: a key in X-API-KEY (opts.apiKey, or the saved credential), a browser login's token as a
-// bearer. A bearer refused with 401 is refreshed and the request sent once more.
+// bearer. A bearer refused with 401 is refreshed, an anonymous token replaced, and the request sent once more.
 async function authed(url, init, opts) {
   let cred = opts.apiKey ? { type: 'api_key', value: opts.apiKey } : await requireCredential();
   for (let retried = false; ; retried = true) {
@@ -63,7 +63,7 @@ async function authed(url, init, opts) {
     const left = resp.headers?.get('x-vike-anon-remaining');
     if (left != null && cred.type === 'anon') saveAnonRemaining(cred.value, Number(left));
     showNotice(resp.headers?.get('x-vike-notice'));
-    if (resp.status !== 401 || cred.type !== 'oauth' || retried) return resp;
+    if (resp.status !== 401 || cred.type === 'api_key' || retried) return resp;
     cred = await requireCredential({ stale: cred.value });
   }
 }

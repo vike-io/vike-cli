@@ -159,12 +159,13 @@ export async function getCredential({ stale } = {}) {
   return oauthCredential(await refresh(stale));
 }
 
-// No credential at all: a free anonymous token, unless VIKE_NO_ANON=1.
+// No credential at all, or an anonymous token a 401 just refused (`stale`): a new free anonymous token, unless
+// VIKE_NO_ANON=1.
 export async function requireCredential(opts) {
   const c = await getCredential(opts);
-  if (c) return c;
+  if (c && !(c.type === 'anon' && c.value === opts?.stale)) return c;
   if (process.env.VIKE_NO_ANON === '1') throw new Error(NO_CREDENTIAL);
-  return { type: 'anon', value: await createAnon(), source: 'config' };
+  return { type: 'anon', value: await createAnon(opts?.stale), source: 'config' };
 }
 
 // A key and an anonymous token go in X-API-KEY, a browser login's token as a bearer.
@@ -181,12 +182,17 @@ export function anonRefusal(body) {
 }
 
 // POST /v1/anon, saved like any credential. Under the lock, so commands started together share one token instead of
-// each spending one of the address's few new tokens a day.
-async function createAnon() {
+// each spending one of the address's few new tokens a day. `stale` (refused with 401) is dropped first, so a failed
+// creation does not leave it behind; one another process saved meanwhile is used as is.
+async function createAnon(stale) {
   mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });     // the lock file lives there
   return withLock(async () => {
-    const saved = readConfig().anon_token;
-    if (saved) return saved;
+    const cfg = readConfig();
+    if (cfg.anon_token && cfg.anon_token !== stale) return cfg.anon_token;
+    if (cfg.anon_token) {
+      dropAnon(cfg);
+      writeConfig(cfg);
+    }
     const tag = process.env.VIKE_ANON_SOURCE;      // a skill pack tags its users; a malformed tag counts as the CLI
     let resp;
     try {
@@ -246,8 +252,8 @@ async function withLock(fn) {
     } catch (err) {
       if (err.code === 'EEXIST') takeIfStale();
       if (Date.now() >= end) {
-        throw new Error(`Another vike-data process is refreshing the sign-in (lock ${LOCK_FILE}, ${err.code}). `
-          + 'Try again; if this repeats with no other vike-data running, delete that file.');
+        throw new Error(`Another vike-data process holds ${LOCK_FILE} (${err.code}); try again. `
+          + 'If this repeats with no other vike-data running, delete that file.');
       }
       await new Promise((r) => setTimeout(r, 100));
     }

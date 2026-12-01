@@ -58,7 +58,7 @@ When the user wants more than 50 requests a day, or hit the limit, tell them:
 > 2. No browser on this machine (a server, a container)? Get a key at https://vike.io/account?tab=api-keys&utm_source=skill&utm_medium=ai&utm_campaign=cli_skill (starts with `vk_`) and run `vike-data login --api-key vk_...` (or `export VIKE_API_KEY=vk_...`).
 > 3. Verify: `vike-data doctor`.
 >
-> One key gets 20,000 requests per rolling hour, shared by the MCP server and the REST API.
+> No account: 50 requests a day. Free account (`vike-data login`): 400 requests a day. Paid plans: https://vike.io/pricing. The MCP server and the REST API share the count.
 
 `vike-data login` waits up to 5 minutes for the user to finish in the browser: run it in the foreground and ask the user to complete the sign-in, do not retry it in a loop.
 
@@ -285,7 +285,7 @@ A token-wide transfer alert fires on ANY transfer of the token above the USD thr
 
 ## Cost & rate limits
 
-Credits are an accounting figure only; they never block a call. The one limit is 20,000 requests per rolling hour per key, shared by MCP and REST.
+Credits are an accounting figure only; they never block a call. The limit is the number of requests, shared by MCP and REST: no account 50 requests a day, free account (`vike-data login`) 400 requests a day, paid plans at https://vike.io/pricing.
 
 - **0 credits:** `token_search`, `alerts_list`, `alerts_list_channels`.
 - **1:** `wallet_ens`, `wallet_label_provenance`, `perp_funding`, `perp_spreads`, `perp_open_interest`, `perp_long_short`, `search`, every `hl` command, `hl_ohlcv`, `polymarket_markets`, `polymarket_ohlcv`, the Polymarket tape, order book, stats, trades, settlement, Chainlink prices and archive calls, every `predictfun` tool.
