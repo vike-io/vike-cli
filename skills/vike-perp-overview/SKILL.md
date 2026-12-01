@@ -14,12 +14,13 @@ One-shot market overview for perpetuals, plus the cross-venue price-gap, open-in
 
 ```bash
 vike-data md oi BTC --json                                # newest print per venue
-vike-data md oi BTC --exchange binance --hours 48 --json  # hourly series, 1-168
+vike-data md oi BTC --exchange binance --hours 48 --json  # hourly series, 1-8760 hours
+vike-data md oi BTC --start 2026-06-01 --end 2026-12-01 --interval 1d --json  # a past window, daily
 vike-data md long-short ETH --json
 vike-data md long-short ETH --exchange okx --hours 24 --json
 ```
 
-Pass the base asset (`BTC`, not `BTCUSDT`); `--exchange` is lower case.
+Pass the base asset (`BTC`, not `BTCUSDT`); `--exchange` is lower case. A series is the last print per `--interval` bucket (`1h` default, `4h`, `1d`; 4h and 1d start at 00:00 UTC) over `--hours` before now OR `--start`/`--end` (ISO-8601 or unix seconds; both is a 400). History from 2026-04-10; at most 10,000 buckets a venue (a longer window is a 400, never cut short). The answer carries the window's `start` and `end`.
 
 - **`oi_usd` is USD notional** (open contracts x mark price when polled): not a contract count, so venues add up, and it moves with price even when no position opens or closes. Venues: aster, binance, bitget, bybit, hyperliquid, kucoin, okx. A venue silent for over an hour is under `stale_venues` and NOT in `venues`: never add it into a total.
 - **`long_share` / `short_share` are fractions of 1**; `long_short_ratio` = long / short, above 1 = long-heavy. **Each venue counts something different, named in the row's `basis`**: binance top traders by positions; okx and gate top traders by accounts; bybit all accounts. Never average across venues; compare a venue with its own history.

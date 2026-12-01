@@ -12,7 +12,14 @@ export function registerMarketdata(program) {
 
   const P = '/v1/marketdata/perp';
   const EXCHANGE = ['--exchange <venue>', 'Only this venue, lower case (e.g. binance); omit for every venue'];
-  const HOURS = ['--hours <n>', '1-168: an hourly series, the last print in each UTC hour; omit for the newest print per venue'];
+  // oi and long-short: the series window is --hours before now or --start/--end (both: a 400); none of the three
+  // is the newest print per venue.
+  const SERIES = [
+    ['--hours <n>', 'A series over this many hours before now, 1-8760 (a year); not with --start/--end. Omit --hours, --start and --end for the newest print per venue'],
+    ['--start <time>', 'A series from this time, inclusive: ISO-8601 (2026-11-01, 2026-11-01T08:00:00Z) or unix seconds, floored to the interval (default: 7 days before --end)'],
+    ['--end <time>', 'A series up to this time, exclusive; same forms as --start (default: now)'],
+    ['--interval <i>', 'The series bucket, the last print in each: 1h (default) | 4h | 1d; 4h and 1d start at 00:00 UTC. Only with --hours, --start or --end'],
+  ];
 
   addTool(cmd, 'funding <symbol>', {
     path: `${P}/funding`,
@@ -68,15 +75,15 @@ export function registerMarketdata(program) {
   addTool(cmd, 'oi <symbol>', {
     path: `${P}/oi`,
     args: ['symbol'],
-    desc: 'Open interest of one perp symbol on each venue, USD notional (stale_venues are never summed in)',
-    options: [EXCHANGE, HOURS],
+    desc: 'Open interest of one perp symbol on each venue, USD notional (stale_venues are never summed in): the newest print, or a series of [ts, oi_usd] per 1h/4h/1d bucket; history from 2026-04-10, at most 10,000 buckets a venue',
+    options: [EXCHANGE, ...SERIES],
   });
 
   addTool(cmd, 'long-short <symbol>', {
     path: `${P}/long-short`,
     args: ['symbol'],
-    desc: 'Long/short split of one perp symbol on each venue; each venue counts something different (basis): compare a venue with itself',
-    options: [EXCHANGE, HOURS],
+    desc: 'Long/short split of one perp symbol on each venue: the newest print, or a series of [ts, long_short_ratio] per 1h/4h/1d bucket (window as in oi); each venue counts something different (basis): compare a venue with itself',
+    options: [EXCHANGE, ...SERIES],
   });
 
   addTool(cmd, 'liquidations [symbol]', {

@@ -20,7 +20,7 @@ vike-data candles hl $S --interval 1h --limit 169 --json                    # pr
 vike-data hl cohort-metrics $S --axis size --hours 1 --json                 # optional: whales on Hyperliquid
 ```
 
-Without `--hours` both return the newest print per venue; `--exchange binance` narrows to one venue.
+Without `--hours` (or `--start`/`--end`) both return the newest print per venue; `--exchange binance` narrows to one venue. For a longer baseline than the week, `--start 2026-06-01 --interval 1d` (the last print per day).
 
 ## Lens 1: funding
 
