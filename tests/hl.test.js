@@ -203,3 +203,55 @@ describe('hl hip3-history', () => {
     expect(cmd.options.find((o) => o.long === '--all').description).toContain('each page is one billed request');
   });
 });
+
+describe('hl copy-sim', () => {
+  const W = '0x' + 'ab'.repeat(20);
+  const answer = {
+    wallet: W, start: '2026-11-01T00:00:00Z', end: '2026-12-01T00:00:00Z', delay: '5m', ratio: 0.5,
+    ratio_source: 'capital / leader account value at start',
+    leader: { pnl: 1000, return_pct: 5, trades: 40, fees: 12, funding: -3, fills: 90, equity_start: 20000 },
+    copier: { capital: 10000, pnl: 400, return_pct: 4, max_drawdown_pct: 2.5, trades: 38, fees: 9, funding: -1.5,
+              slippage: 4, liquidated_at: null },
+    capture_ratio: 0.8,
+    caveats: { price_resolution: '1m', position_jumps: 0, max_leverage_assumed: ['xyz:TSLA'], method: ['a', 'b'] },
+  };
+
+  it('GETs /wallets/{address}/copy-sim with the flags under the API names; unset flags not sent', async () => {
+    const { urls, queries, printed } = await runRest(['copy-sim', W, '--start', '2026-11-01', '--symbols', 'BTC,xyz:TSLA',
+      '--capital', '5000', '--delay', '1h', '--slippage-bps', '5', '--fee-bps', '3.5', '--leverage', '3'], [answer]);
+    expect(urls[0].pathname).toBe(`/v1/hyperliquid/wallets/${W}/copy-sim`);
+    expect(queries[0]).toEqual({ start: '2026-11-01', symbols: 'BTC,xyz:TSLA', capital: '5000', delay: '1h',
+      slippage_bps: '5', fee_bps: '3.5', leverage: '3' });
+    expect(printed).toEqual(answer);
+  });
+
+  it('the table: leader vs copier, capture_ratio, the caveats that say something', async () => {
+    vi.stubEnv('VIKE_API_KEY', 'vk_test');
+    vi.stubEnv('VIKE_MCP_URL', 'https://mcp.invalid/mcp');
+    vi.stubGlobal('fetch', vi.fn(async () => ({ status: 200, ok: true, text: async () => JSON.stringify(answer) })));
+    const lines = [];
+    vi.spyOn(console, 'log').mockImplementation((s) => lines.push(String(s)));
+    const tty = process.stdout.isTTY;
+    process.stdout.isTTY = true;
+    try { await hlProgram().parseAsync(['node', 'vike-data', 'hl', 'copy-sim', W]); } finally { process.stdout.isTTY = tty; }
+    const text = lines.join('\n');
+    expect(text).toMatch(/metric\s+leader\s+copier/);
+    expect(text).toMatch(/pnl\s+1\.00K\s+400/);
+    expect(text).toMatch(/liquidated_at\s+never/);
+    expect(text).toContain('capture_ratio: 0.8');
+    expect(text).toContain('max_leverage_assumed: xyz:TSLA');
+    expect(text).not.toContain('position_jumps');
+  });
+
+  it('an anonymous token refused: exit code 3', async () => {
+    vi.stubEnv('VIKE_API_KEY', 'vk_test');
+    vi.stubEnv('VIKE_MCP_URL', 'https://mcp.invalid/mcp');
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      status: 429, ok: false, text: async () => JSON.stringify({ error: 'anon_daily_limit', message: 'limit' }),
+    })));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    await hlProgram().parseAsync(['node', 'vike-data', 'hl', 'copy-sim', W, '--json']);
+    expect(process.exitCode).toBe(3);
+  });
+});

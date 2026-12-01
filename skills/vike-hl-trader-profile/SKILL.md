@@ -56,10 +56,11 @@ vike-data stream hl --channel hl.fills hl.liquidations hl.ledger hl.closed_trade
 ## Anti-patterns
 
 - Don't call a wallet "the best trader" from a 1d or 7d window, or from one number.
-- Don't give copy-trade advice. The record is past, one venue, labels as of today.
+- Don't give copy-trade advice. The record is past, one venue, labels as of today; what a copier would have kept is `vike-hl-copy-sim`'s question.
 - Don't read a `null` drawdown as 0.
 
 ## Pairs well with
 
 - `vike-hl-top-traders` (rankings), `vike-hl-position-match` (find the wallet), `vike-wallet-who-is` (on-chain identity)
 - `vike-hl-cohort-positioning` for how that cohort is positioned
+- next: `vike-hl-copy-sim` (`vike-data hl copy-sim <address>`), would copying this wallet have made money after delay, slippage, fees and funding

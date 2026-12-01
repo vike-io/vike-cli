@@ -58,10 +58,11 @@
     },
     {
       "title": "Hyperliquid perps",
-      "description": "Top traders and leaderboards, one-wallet profiles, wallet-cohort positioning and its backtest method, single-symbol briefings, liquidation risk, builder codes, and share-card reverse-lookup.",
+      "description": "Top traders and leaderboards, one-wallet profiles, what copying a wallet would have made, wallet-cohort positioning and its backtest method, single-symbol briefings, liquidation risk, builder codes, and share-card reverse-lookup.",
       "skills": [
         "vike-hl-top-traders",
         "vike-hl-trader-profile",
+        "vike-hl-copy-sim",
         "vike-hl-position-match",
         "vike-hl-cohort-positioning",
         "vike-hl-cohort-backtest",

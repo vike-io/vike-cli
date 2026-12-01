@@ -29,7 +29,7 @@ const EXPECTED_SUBCMDS = {
   candles: ['hl', 'polymarket'],
   hl: ['cohort-metrics', 'segments', 'wallet', 'wallet-activity', 'leaderboard', 'liquidations',
        'market', 'builders', 'vaults', 'vault', 'orders', 'twaps', 'ledger', 'leverage-changes',
-       'wallet-trades', 'stats', 'hype-holders', 'archive', 'hip3', 'hip3-history'],
+       'wallet-trades', 'stats', 'hype-holders', 'archive', 'hip3', 'hip3-history', 'copy-sim'],
   stream: ['info', 'check', 'events', 'connections'],
 };
 
