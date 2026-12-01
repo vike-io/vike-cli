@@ -1,5 +1,7 @@
 import { URL } from 'node:url';
-import { requireCredential, authHeaders, getEndpoint } from './auth.js';
+import {
+  requireCredential, authHeaders, getEndpoint, anonRefusal, saveAnonRemaining,
+} from './auth.js';
 import { readPackageVersion } from './util.js';
 
 // The installed package's own version: npm_package_version is set only under `npm run`.
@@ -38,6 +40,18 @@ async function send(endpoint, apiKey, init, timeoutMs) {
   }
 }
 
+let noticeShown = false;
+
+// The server's warning to an anonymous token (few requests left): on stderr, once per command, never in the data.
+function showNotice(text) {
+  if (!text || noticeShown) return;
+  noticeShown = true;
+  process.stderr.write(`${text}\n`);
+}
+
+// A new command in the same process (tests).
+export function resetNotice() { noticeShown = false; }
+
 // One authenticated request: a key in X-API-KEY (opts.apiKey, or the saved credential), a browser login's token as a
 // bearer. A bearer refused with 401 is refreshed and the request sent once more.
 async function authed(url, init, opts) {
@@ -46,6 +60,9 @@ async function authed(url, init, opts) {
     const resp = await send(url, cred.value, {
       ...init, headers: { ...init.headers, ...authHeaders(cred), 'User-Agent': USER_AGENT },
     }, opts.timeoutMs ?? 60_000);
+    const left = resp.headers?.get('x-vike-anon-remaining');
+    if (left != null && cred.type === 'anon') saveAnonRemaining(cred.value, Number(left));
+    showNotice(resp.headers?.get('x-vike-notice'));
     if (resp.status !== 401 || cred.type !== 'oauth' || retried) return resp;
     cred = await requireCredential({ stale: cred.value });
   }
@@ -69,9 +86,19 @@ export async function callTool(toolName, args = {}, opts = {}) {
     throw new Error(`Bad response (HTTP ${resp.status}): ${text.slice(0, 200)}`);
   }
 
+  const refusal = anonRefusal(json);
+  if (refusal) throw refusal;
   if (json.error) {
     const msg = json.error.message ?? 'Unknown MCP error';
     throw new Error(`MCP error ${json.error.code}: ${msg}`);
+  }
+
+  // An anonymous token with 10 requests or fewer left: the server adds its warning as one more text item. Not data.
+  const left = resp.headers?.get('x-vike-anon-remaining');
+  const items = json.result?.content;
+  if (left != null && Number(left) <= 10 && items?.length > 1) {
+    const i = items.findIndex((x) => x?.type === 'text' && x.text === resp.headers.get('x-vike-notice'));
+    showNotice(items.splice(i >= 0 ? i : items.length - 1, 1)[0]?.text);
   }
 
   // tools/call returns { content: [{type:'text', text: JSON}], isError }
@@ -101,6 +128,8 @@ export async function getRest(path, params = {}, opts = {}) {
     throw new Error(`Bad response (HTTP ${resp.status}): ${text.slice(0, 200)}`);
   }
   if (!resp.ok) {
+    const refusal = anonRefusal(json);
+    if (refusal) throw refusal;
     // 429 {"error": {"message"}}, 422 {"error": "<readable>"}, any other refusal {"detail": ...}
     const e = json?.error?.message ?? json?.error ?? json?.detail ?? text.slice(0, 200);
     throw new Error(`HTTP ${resp.status}: ${typeof e === 'string' ? e : JSON.stringify(e)}`);
@@ -121,8 +150,22 @@ export async function listTools(opts = {}) {
     body: JSON.stringify(body),
   }, opts);
   const json = await resp.json();
-  if (json.error) throw new Error(json.error.message);
+  if (json.error) throw anonRefusal(json) ?? new Error(json.error.message);
   return json.result?.tools ?? [];
+}
+
+// After a login: the anonymous token's use so far is claimed for the account. Best effort: false on any failure.
+export async function claimAnon(anonToken, cred) {
+  try {
+    const resp = await send(new URL('/v1/anon/claim', getEndpoint()).href, cred.value, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders(cred), 'User-Agent': USER_AGENT },
+      body: JSON.stringify({ anon_token: anonToken }),
+    }, 15_000);
+    return resp.ok && (await resp.json()).claimed === true;
+  } catch {
+    return false;
+  }
 }
 
 export async function ping(opts = {}) {

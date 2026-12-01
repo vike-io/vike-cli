@@ -95,10 +95,8 @@ function fmt(v, key = '') {
 
 export function emitError(err, opts = {}) {
   const msg = err?.message ?? String(err);
-  if (isJsonMode(opts)) {
-    process.stdout.write(JSON.stringify({ error: msg }) + '\n');
-  } else {
-    console.error(`vike: ${msg}`);
-  }
-  process.exitCode = 1;
+  if (isJsonMode(opts)) process.stdout.write(JSON.stringify({ error: msg }) + '\n');
+  // An anonymous token's limit (its own exit code) reaches the terminal even when stdout is a pipe.
+  if (!isJsonMode(opts) || err?.exitCode) console.error(`vike: ${msg}`);
+  process.exitCode = err?.exitCode ?? 1;
 }

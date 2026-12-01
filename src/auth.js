@@ -5,7 +5,9 @@ import {
 import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { URL } from 'node:url';
 import { oauthPost, tokenFields } from './oauth.js';
+import { readPackageVersion } from './util.js';
 
 const CONFIG_DIR = join(homedir(), '.vike');
 const CONFIG_FILE = join(CONFIG_DIR, 'config.json');
@@ -14,6 +16,9 @@ const REFRESH_MARGIN_MS = 60_000;
 const LOCK_STALE_MS = 20_000;     // longer than one refresh request may take (15 s)
 const LOCK_WAIT_MS = 25_000;
 const TOKEN_FIELDS = ['access_token', 'refresh_token', 'expires_at'];
+const ANON_SOURCE = /^[a-z0-9-]{1,40}$/;
+const USER_AGENT = `vike-cli/${readPackageVersion()}`;
+export const ANON_EXIT_CODE = 3;
 
 export const NO_CREDENTIAL = 'Not signed in. Run `vike-data login` (opens the browser), or '
   + '`vike-data login --api-key <key>` / set VIKE_API_KEY (keys: https://vike.io/account?tab=api-keys)';
@@ -77,30 +82,49 @@ function dropTokens(cfg) {
   for (const k of TOKEN_FIELDS) delete cfg.oauth?.[k];
 }
 
+function dropAnon(cfg) {
+  delete cfg.anon_token;
+  delete cfg.anon_remaining;
+}
+
 export function getApiKey() {
   return process.env.VIKE_API_KEY || readConfig().api_key || null;
 }
 
-// One credential at a time: a saved key replaces a browser login and the other way round.
+// One credential at a time: a saved key replaces a browser login and the other way round; either replaces an
+// anonymous token.
 export function saveApiKey(apiKey) {
   const cfg = readConfig();
   dropTokens(cfg);
+  dropAnon(cfg);
   return writeConfig({ ...cfg, api_key: apiKey, saved_at: new Date().toISOString() });
 }
 
 export function saveOAuth(oauth) {
   const cfg = readConfig();
   delete cfg.api_key;
+  dropAnon(cfg);
   return writeConfig({ ...cfg, oauth, saved_at: new Date().toISOString() });
+}
+
+const today = () => new Date().toISOString().slice(0, 10);     // the anonymous limit resets at 00:00 UTC
+
+// What the server said an anonymous token has left today, for whoami. Re-read just before the write, so it never
+// lands over a login saved meanwhile.
+export function saveAnonRemaining(token, left) {
+  const cfg = readConfig();
+  if (cfg.anon_token !== token || !Number.isFinite(left)) return;
+  writeConfig({ ...cfg, anon_remaining: { left, day: today() } });
 }
 
 // Returns whether there was a credential to remove.
 export function clearCredentials() {
   if (!existsSync(CONFIG_FILE)) return false;
   const cfg = readConfig();
-  const had = Boolean(cfg.api_key || cfg.oauth?.refresh_token);
+  const had = Boolean(cfg.api_key || cfg.oauth?.refresh_token || cfg.anon_token);
   delete cfg.api_key;
   dropTokens(cfg);
+  dropAnon(cfg);
   writeConfig(cfg);
   return had;
 }
@@ -114,12 +138,16 @@ const fresh = (o) => {
   return Number.isNaN(expires) || expires - Date.now() > REFRESH_MARGIN_MS;
 };
 
-// The credential in use, read only (no refresh): env key > saved key > browser login. null: none.
+// The credential in use, read only (no refresh): env key > saved key > browser login > anonymous token. null: none.
 export function describeCredential() {
   if (process.env.VIKE_API_KEY) return { type: 'api_key', value: process.env.VIKE_API_KEY, source: 'env' };
   const cfg = readConfig();
   if (cfg.api_key) return { type: 'api_key', value: cfg.api_key, source: 'config' };
   if (cfg.oauth?.refresh_token) return oauthCredential(cfg.oauth);
+  if (cfg.anon_token) {
+    const r = cfg.anon_remaining;
+    return { type: 'anon', value: cfg.anon_token, source: 'config', remaining_today: r?.day === today() ? r.left : undefined };
+  }
   return null;
 }
 
@@ -131,14 +159,55 @@ export async function getCredential({ stale } = {}) {
   return oauthCredential(await refresh(stale));
 }
 
+// No credential at all: a free anonymous token, unless VIKE_NO_ANON=1.
 export async function requireCredential(opts) {
   const c = await getCredential(opts);
-  if (!c) throw new Error(NO_CREDENTIAL);
-  return c;
+  if (c) return c;
+  if (process.env.VIKE_NO_ANON === '1') throw new Error(NO_CREDENTIAL);
+  return { type: 'anon', value: await createAnon(), source: 'config' };
 }
 
+// A key and an anonymous token go in X-API-KEY, a browser login's token as a bearer.
 export function authHeaders(c) {
   return c.type === 'oauth' ? { Authorization: `Bearer ${c.value}` } : { 'X-API-KEY': c.value };
+}
+
+// A refusal of an anonymous token (its daily limit, the global cap, a tool it may not call, no new token for this
+// address), as the HTTP body or under a JSON-RPC error's `data`: an error with the server's own text and exit code 3,
+// never retried. null for any other answer.
+export function anonRefusal(body) {
+  const e = [body, body?.error?.data].find((x) => typeof x?.error === 'string' && x.error.startsWith('anon_'));
+  return e ? Object.assign(new Error(e.message ?? e.error), { exitCode: ANON_EXIT_CODE }) : null;
+}
+
+// POST /v1/anon, saved like any credential. Under the lock, so commands started together share one token instead of
+// each spending one of the address's few new tokens a day.
+async function createAnon() {
+  mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });     // the lock file lives there
+  return withLock(async () => {
+    const saved = readConfig().anon_token;
+    if (saved) return saved;
+    const tag = process.env.VIKE_ANON_SOURCE;      // a skill pack tags its users; a malformed tag counts as the CLI
+    let resp;
+    try {
+      resp = await fetch(new URL('/v1/anon', getEndpoint()).href, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': USER_AGENT },
+        body: JSON.stringify({ source: ANON_SOURCE.test(tag ?? '') ? tag : 'cli' }),
+        signal: AbortSignal.timeout(15_000),
+      });
+    } catch (err) {
+      throw new Error(`${NO_CREDENTIAL} (no free anonymous token: ${err.message})`);
+    }
+    const body = await resp.json().catch(() => ({}));
+    if (!resp.ok || typeof body.token !== 'string') {
+      throw anonRefusal(body) ?? new Error(`${NO_CREDENTIAL} (no free anonymous token: HTTP ${resp.status})`);
+    }
+    writeConfig({ ...readConfig(), anon_token: body.token });
+    process.stderr.write(`Using a free anonymous token (${body.daily_limit ?? 50} requests a day). `
+      + 'Run `vike-data login` for 400 a day.\n');
+    return body.token;
+  });
 }
 
 // Refresh tokens rotate, and the server revokes the whole sign-in when a rotated one is sent again. So one process

@@ -82,7 +82,7 @@ const _parseT0 = Date.now();
 program.parseAsync(process.argv)
   .catch((err) => {
     console.error(`vike: ${err.message ?? err}`);
-    process.exitCode = 1;
+    process.exitCode = err?.exitCode ?? 1;      // 3: an anonymous token's limit
     const cmd = program.args[0] || 'unknown';
     trackCommandFailed(cmd, {}, {
       errorCode: err?.code || err?.name || 'error',

@@ -4,7 +4,6 @@ description: Install-first skill — authentication, setup, and CLI conventions 
 metadata:
   openclaw:
     requires:
-      env: [VIKE_API_KEY]
       bins: [vike-data]
     primaryEnv: VIKE_API_KEY
     install:
@@ -24,14 +23,21 @@ Install + auth + conventions. Read this first; every other `vike-*` skill assume
 npm install -g @vike-io/cli
 ```
 
-## Authenticate (one of these)
+## Authenticate (optional)
+
+No account is needed to start: with no key and no sign-in, the first command gets a free anonymous token
+(50 requests a day, reset at 00:00 UTC), saves it and says so once on stderr. Do not ask the user to sign in
+before the first query. For more (400 a day), one of these:
 
 ```bash
 vike-data login                         # opens the browser: sign in on vike.io, click Allow (waits up to 5 min)
 vike-data login --api-key vk_...        # or save an API key (servers, CI: no browser needed)
-export VIKE_API_KEY=vk_...         # env (wins over the saved key or sign-in)
+export VIKE_API_KEY=vk_...         # env (wins over the saved key, sign-in or anonymous token)
 vike-data init                          # interactive: prompt for an API key + verify
 ```
+
+A skill pack can tag the anonymous tokens it creates with `VIKE_ANON_SOURCE=<name>` (`[a-z0-9-]`, up to 40
+characters). `VIKE_NO_ANON=1` turns the anonymous token off.
 
 The browser sign-in is saved to `~/.vike/config.json` and refreshed by itself. The browser returns to
 `http://127.0.0.1:<port>` on the machine running `vike-data login`: on a machine with no browser, use an API key
@@ -40,8 +46,8 @@ The browser sign-in is saved to `~/.vike/config.json` and refreshed by itself. T
 ## Verify
 
 ```bash
-vike-data doctor                        # Node version + sign-in or API key (masked, with its source) + endpoint reachability + tool count
-vike-data whoami                        # which credential is in use: auth oauth | api_key, masked
+vike-data doctor                        # Node version + credential (sign-in, API key or anonymous token, masked, with its source) + endpoint reachability + tool count
+vike-data whoami                        # which credential is in use: auth oauth | api_key | anonymous (with remaining_today), masked
 vike-data schema --pretty               # every MCP tool with its parameters
 vike-data --help                        # command list; add --help to any command for its flags
 ```
@@ -57,6 +63,7 @@ vike-data --help                        # command list; add --help to any comman
 ## Errors
 
 - `Not signed in` → run `vike-data login` (browser), or `vike-data login --api-key <key>` / set `VIKE_API_KEY`.
+- Exit code 3 → the anonymous token's limit (50 a day, or a tool it may not call): the server's message is on stderr. Do not retry; tell the user to run `vike-data login` (400 a day). A warning on stderr while it works means few requests are left today.
 - `The vike.io sign-in has expired or was revoked` → run `vike-data login` again.
 - `MCP error -32000: Hourly rate limit exceeded` → you hit the per-key cap of 20,000 requests per rolling hour; the window slides, so capacity returns continuously.
 - `Network error` / timeout → check `vike-data doctor`; the endpoint is `https://data.vike.io/mcp`.

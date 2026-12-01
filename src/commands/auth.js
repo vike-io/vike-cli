@@ -3,7 +3,16 @@ import {
 } from '../auth.js';
 import { InvalidArgumentError } from 'commander';
 import { browserLogin, revoke } from '../oauth.js';
+import { claimAnon } from '../mcp-client.js';
 import { emit } from '../format.js';
+
+// Saves a login, which replaces a saved anonymous token; that token's use so far is claimed for the account first
+// (best effort: a failed claim does not stop the login).
+export async function saveLogin(save, cred) {
+  const anon = readConfig().anon_token;
+  const saved_to = save();
+  return anon ? { saved_to, anon_claimed: await claimAnon(anon, cred) } : { saved_to };
+}
 
 const HEADLESS_HELP = `
 With no --api-key, login opens the browser: sign in on vike.io (Google, GitHub, X or email) and click Allow.
@@ -36,7 +45,7 @@ export function registerLogin(program) {
     .addHelpText('after', HEADLESS_HELP)
     .action(async (opts) => {
       if (opts.apiKey) {
-        emit({ ok: true, saved_to: saveApiKey(opts.apiKey) });
+        emit({ ok: true, ...await saveLogin(() => saveApiKey(opts.apiKey), { type: 'api_key', value: opts.apiKey }) });
         warnEnvKey('instead of the saved key');
         return;
       }
@@ -48,14 +57,14 @@ export function registerLogin(program) {
         log: (line) => process.stderr.write(`${line}\n`),
       });
       process.stderr.write('Signed in.\n');
-      emit({ ok: true, auth: 'oauth', saved_to: saveOAuth(oauth) });
+      emit({ ok: true, auth: 'oauth', ...await saveLogin(() => saveOAuth(oauth), { type: 'oauth', value: oauth.access_token }) });
     });
 }
 
 export function registerLogout(program) {
   program
     .command('logout')
-    .description('Remove the saved API key or browser sign-in (the sign-in is revoked on vike.io too)')
+    .description('Remove the saved API key, browser sign-in or anonymous token (the sign-in is revoked on vike.io too)')
     .action(async () => {
       warnEnvKey('after this logout');
       const o = readConfig().oauth;
@@ -82,8 +91,13 @@ export function registerWhoami(program) {
         emit({ authenticated: false });
         return;
       }
-      emit(c.type === 'oauth'
-        ? { authenticated: true, auth: 'oauth', source: c.source, token: mask(c.value), expires_at: c.expires_at }
-        : { authenticated: true, auth: 'api_key', source: c.source, api_key: mask(c.value) });
+      emit({
+        oauth: { authenticated: true, auth: 'oauth', source: c.source, token: mask(c.value), expires_at: c.expires_at },
+        // remaining_today: from the last response today; absent before the first one
+        anon: {
+          authenticated: true, auth: 'anonymous', source: c.source, token: mask(c.value), remaining_today: c.remaining_today,
+        },
+        api_key: { authenticated: true, auth: 'api_key', source: c.source, api_key: mask(c.value) },
+      }[c.type]);
     });
 }

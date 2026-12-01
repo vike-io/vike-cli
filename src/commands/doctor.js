@@ -1,4 +1,6 @@
-import { describeCredential, getEndpoint, mask } from '../auth.js';
+import {
+  describeCredential, requireCredential, getEndpoint, mask,
+} from '../auth.js';
 import { ping, listTools } from '../mcp-client.js';
 
 export function registerDoctor(program) {
@@ -17,14 +19,17 @@ export function registerDoctor(program) {
         detail: `${nodeVer} (need >= 22.12.0)`,
       });
 
-      // 2. Credential (read only: the connectivity check below refreshes a browser sign-in when due)
-      const cred = describeCredential();
+      // 2. Credential (read only: the connectivity check below refreshes a browser sign-in when due). None: a free
+      // anonymous token now, as any command would.
+      let credError;
+      const cred = describeCredential()
+        ?? await requireCredential().catch((err) => { credError = err.message; return null; });
+      const kind = { oauth: 'browser sign-in', anon: 'anonymous token', api_key: 'API key' }[cred?.type];
+      const left = cred?.remaining_today === undefined ? '' : `, ${cred.remaining_today} requests left today`;
       checks.push({
         name: 'Credential',
         ok: Boolean(cred),
-        detail: cred
-          ? `${cred.type === 'oauth' ? 'browser sign-in' : 'API key'} ${mask(cred.value)} (source: ${cred.source})`
-          : 'Not set. Run `vike-data login` (browser) or `vike-data login --api-key <key>`',
+        detail: cred ? `${kind} ${mask(cred.value)} (source: ${cred.source}${left})` : credError,
       });
 
       // 3. Endpoint
@@ -35,8 +40,10 @@ export function registerDoctor(program) {
         detail: endpoint,
       });
 
-      // 4. Connectivity — HTTP 200 means endpoint up; auth error is separate concern
+      // 4. Connectivity — HTTP 200 means endpoint up; auth error is separate concern. No credential: not tried, so a
+      // refused anonymous token is not asked for twice.
       try {
+        if (!cred) throw new Error('Skipped (no credential)');
         const { status, body } = await ping();
         const reachable = status === 200;
         const authed = reachable && !body.error;

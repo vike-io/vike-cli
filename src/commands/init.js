@@ -1,6 +1,7 @@
 import { saveApiKey, getApiKey, describeCredential } from '../auth.js';
 import { ping } from '../mcp-client.js';
 import { emit } from '../format.js';
+import { saveLogin } from './auth.js';
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 
@@ -33,8 +34,8 @@ export function registerInit(program) {
       }
 
       if (key) {
-        const path = saveApiKey(key);
-        console.log(`Saved to ${path}`);
+        const { saved_to } = await saveLogin(() => saveApiKey(key), { type: 'api_key', value: key });
+        console.log(`Saved to ${saved_to}`);
       }
 
       console.log('Verifying connection to data.vike.io/mcp ...');

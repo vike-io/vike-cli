@@ -5,7 +5,7 @@ description: "Use this skill whenever the user asks any question about on-chain 
 
 # vike — on-chain, perps and prediction-market data
 
-This skill is for anyone who asks an AI agent about crypto data: who is buying a token, what a wallet holds, what Hyperliquid or Polymarket traders are doing right now. It tells the agent which vike tool answers which question and how to read the result, so it does not guess or invent numbers. It reads its data from vike.io and needs a free vike.io account (`vike-data login`) or API key.
+This skill is for anyone who asks an AI agent about crypto data: who is buying a token, what a wallet holds, what Hyperliquid or Polymarket traders are doing right now. It tells the agent which vike tool answers which question and how to read the result, so it does not guess or invent numbers. It reads its data from vike.io and works with no account (a free anonymous token, 50 requests a day); a free vike.io account (`vike-data login`) or API key gives 400 a day.
 
 What the platform has: wallet and token analytics on Ethereum, BSC, Base and HyperEVM (each tool's chain list is under "What each tool really returns"), multi-source wallet labels, CEX perpetual funding and cross-venue spreads, Hyperliquid wallets, cohorts, leaderboards, liquidations, markets, builders, vaults and candles, Polymarket markets, traders, tape, order books, settlements and the Parquet archive, Predict.fun (BNB Chain) markets, order books, on-chain fills, wallet positions and P&L, USDT deposits and withdrawals and its leaderboard, transfer, Hyperliquid and Polymarket alerts, and live event streams over WebSocket. 84 tools in one MCP server.
 
@@ -14,7 +14,7 @@ What the platform has: wallet and token analytics on Ethereum, BSC, Base and Hyp
 
 ## What it does and who it is for
 
-It is for traders, researchers and developers who use an AI agent to look at crypto data. With this skill the agent knows which vike tool to call for wallets, tokens, smart money, Hyperliquid perps, Polymarket markets and alerts. It also knows how to read each answer and what the tools cannot do, so it reports real numbers instead of guesses. The data comes from vike.io and a free vike.io account (`vike-data login`) or API key is needed.
+It is for traders, researchers and developers who use an AI agent to look at crypto data. With this skill the agent knows which vike tool to call for wallets, tokens, smart money, Hyperliquid perps, Polymarket markets and alerts. It also knows how to read each answer and what the tools cannot do, so it reports real numbers instead of guesses. The data comes from vike.io; no account is needed to start (50 requests a day), and a free vike.io account (`vike-data login`) or API key gives 400 a day.
 
 ---
 
@@ -34,25 +34,25 @@ Hard rules — agents that violate these produce wrong answers. Read once, apply
 
 ---
 
-## Step 1: Confirm Authentication
-
-Follow this decision tree **before every session**. Do not skip to Step 2 until auth is confirmed.
+## Step 1: Install; sign-in is optional
 
 ```
 1. Is the CLI installed? (`vike-data --version`)
    ├── YES → continue
    └── NO  → `npm install -g @vike-io/cli`
 
-2. Is $VIKE_API_KEY set OR has the user run `vike-data login` / `vike-data init` already? (`vike-data whoami`)
-   ├── YES → run `vike-data doctor` to verify the sign-in or key + endpoint reachability. Proceed.
-   └── NO  → prompt the user (see Setup below).
+2. Go to Step 2. With no key and no sign-in, the first command gets a free anonymous token by itself
+   (50 requests a day; one line on stderr says so). `vike-data whoami` shows the credential in use.
 ```
+
+A warning on stderr means the anonymous token has few requests left today. Exit code 3 means its limit is
+reached (or a tool it may not call): the server's message is on stderr; do not retry, offer the Setup below.
 
 ### Setup
 
-If the user is not signed in yet, tell them:
+When the user wants more than 50 requests a day, or hit the limit, tell them:
 
-> **To use vike, you'll need a free vike.io account:**
+> **For 400 requests a day, sign in with a free vike.io account:**
 >
 > 1. Run `vike-data login`. It opens vike.io in your browser: sign in (Google, GitHub, X or email) and click **Allow**. The CLI saves the sign-in and refreshes it by itself.
 > 2. No browser on this machine (a server, a container)? Get a key at https://vike.io/account?tab=api-keys&utm_source=skill&utm_medium=ai&utm_campaign=cli_skill (starts with `vk_`) and run `vike-data login --api-key vk_...` (or `export VIKE_API_KEY=vk_...`).
