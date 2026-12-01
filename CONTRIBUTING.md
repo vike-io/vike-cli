@@ -32,6 +32,10 @@ npm test
 4. Add a Changeset: `npx changeset` (pick patch/minor and describe what changed).
 5. Open a PR against `main`. CI runs lint + test on Node 22.
 
+**Releasing:** `changeset version` bumps `package.json` only. Set the same version in
+`.claude-plugin/plugin.json` in the release commit: Claude Code users get a plugin update only when that
+string changes, and `tests/skills.test.js` fails until the two match.
+
 ## Code style
 
 See [AGENTS.md](AGENTS.md) for the full conventions. Short version:

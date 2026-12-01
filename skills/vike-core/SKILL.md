@@ -4,7 +4,7 @@ description: Install-first skill — authentication, setup, and CLI conventions 
 metadata:
   openclaw:
     requires:
-      bins: [vike-data]
+      anyBins: [vike-data, curl]
     primaryEnv: VIKE_API_KEY
     install:
       - kind: node
@@ -16,6 +16,28 @@ allowed-tools: Bash(vike-data:*)
 # vike-core
 
 Install + auth + conventions. Read this first; every other `vike-*` skill assumes it.
+
+## How to call Vike
+
+Use the first of these that is available, in this order:
+
+1. **Vike MCP tools.** If your tools include the `vike` MCP server (the Claude Code plugin `vike@vike-io` adds it and signs in by itself), call the tools directly (the `vike` skill's routing table names the tool for each question). No install needed.
+2. **The CLI.** If `vike-data` is on PATH (`vike-data --version`), use it as below. It needs no account: it gets a free anonymous token by itself.
+3. **curl** (macOS, Linux, Windows 10+; no Node needed). On Windows run `curl.exe`; if the shell strips the JSON quotes (Windows PowerShell 5.1), put the body in a file and send `-d @body.json`.
+   - The credential: `VIKE_API_KEY` if set, else `api_key` or `anon_token` from `~/.vike/config.json` (Windows: `%USERPROFILE%\.vike\config.json`). If there is none, get a free anonymous token:
+     ```bash
+     curl -s -X POST https://data.vike.io/v1/anon -H 'Content-Type: application/json' -d '{"source":"skill-curl"}'
+     # {"token":"vk_anon_...","daily_limit":50,...}
+     ```
+     Save `token` in that file as `"anon_token"` (create `~/.vike/` if missing, keep any keys already there, readable by the user only: `chmod 600` on macOS and Linux), so the CLI uses the same token later.
+   - Send it in `X-API-KEY`:
+     ```bash
+     curl -s "https://data.vike.io/v1/search?q=PEPE&limit=5" -H "X-API-KEY: $TOKEN"                                 # search: tokens, wallets, markets
+     curl -s "https://data.vike.io/v1/hl-cohorts/symbols/BTC/cohort-metrics?axis=size&hours=1" -H "X-API-KEY: $TOKEN"  # Hyperliquid BTC long/short per wallet-size cohort
+     curl -s "https://data.vike.io/v1/polymarket/markets?query=bitcoin&active=true&limit=10" -H "X-API-KEY: $TOKEN"    # Polymarket markets
+     ```
+     Every other route and its parameters: https://vike.io/data/openapi.json.
+   - Limits: 50 requests a day without an account, shared by MCP, CLI and REST. On HTTP 429 show the user the server's `message` (it says how to get 400 a day with `vike-data login` or a free key) and stop; do not retry. If a response has an `X-Vike-Notice` header, show it to the user.
 
 ## Install
 

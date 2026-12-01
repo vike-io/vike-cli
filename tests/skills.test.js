@@ -43,6 +43,12 @@ describe('skills', () => {
     expect(body).not.toMatch(/bins: \[vike\]/);
   });
 
+  // The release bumps package.json only; plugin.json pins what Claude Code users get, so it must follow.
+  it('.claude-plugin/plugin.json carries the package version', () => {
+    const json = (f) => JSON.parse(readFileSync(join(ROOT, f), 'utf8'));
+    expect(json('.claude-plugin/plugin.json').version).toBe(json('package.json').version);
+  });
+
   it('README states the real skill count', () => {
     expect(readFileSync(join(ROOT, 'README.md'), 'utf8'))
       .toContain(`**${dirs.length} skill playbooks**`);

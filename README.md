@@ -1,4 +1,15 @@
-# @vike-io/cli — the Vike Data API from your terminal and your AI agent
+# Vike Data — Hyperliquid, Polymarket and on-chain wallets for your AI agent
+**Free, MIT, no signup.** 50 requests a day without an account, 400 with a free one (`vike-data login`, one click).
+
+![Demo: a free anonymous query from the terminal](https://raw.githubusercontent.com/vike-io/vike-data-cli/main/docs/demo.gif)
+
+**Install (pick one):**
+```
+/plugin marketplace add vike-io/vike-data-cli     # Claude Code
+npx skills add vike-io/vike-data-cli              # Cursor, Codex, Copilot and others
+npm i -g @vike-io/cli                             # the CLI (Node 22+)
+```
+Claude Code, step two: `/plugin install vike@vike-io` (the skills plus the Vike MCP server).
 
 > Repo + package: `@vike-io/cli` (npm) · `vike-io/vike-data-cli` (GitHub) · binary: `vike-data`
 
@@ -16,23 +27,11 @@ for personal use), **Predict.fun** (prediction markets on BNB Chain: markets, or
 with its wallet, per-wallet positions and P&L, and a wallet leaderboard), and **labelled EVM wallets** on Ethereum and BNB Chain, with Base and HyperEVM
 for the wallet and token tools. The same data is served three ways: an **MCP server** at `https://data.vike.io/mcp` (the one
 this CLI calls), a **REST API** at `https://data.vike.io/v1/`, and the **Parquet archive** at
-`https://data.vike.io/archive/`. No account: 50 requests a day. Free account (`vike-data login`): 400
-requests a day. Paid plans: https://vike.io/pricing. An account can hold up to 5 keys; archive downloads
+`https://data.vike.io/archive/`. Paid plans: https://vike.io/pricing. An account can hold up to 5 keys; archive downloads
 are not counted. The archive manifest and a sample market need no key
 at all. Derivatives market data from centralised exchanges (perp funding, cross-venue spreads, open
 interest, long/short, liquidations, a carry screener, dated-futures basis, Deribit option flow) is served at
 `https://data.vike.io/v1/marketdata/` (`vike-data md`).
-
-## Install
-
-```bash
-# The CLI (Node.js >= 22.12). Installs the `vike-data` binary.
-npm install -g @vike-io/cli
-
-# OR install only the skill playbooks into your AI agent (Claude Code, Cursor,
-# Codex, Copilot and others; the agent is auto-detected):
-npx skills add vike-io/vike-data-cli
-```
 
 ## Quickstart
 
