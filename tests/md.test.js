@@ -5,7 +5,7 @@
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { Command } from 'commander';
-import { registerMarketdata, markLegs } from '../src/commands/md.js';
+import { registerMarketdata, markLegs, flowTable } from '../src/commands/md.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -58,6 +58,11 @@ describe('md', () => {
         limit: '24' }],
     [['funding-oi'], '/v1/marketdata/perp/funding/oi-weighted', {}],
     [['funding-oi', 'ETH', '--limit', '5'], '/v1/marketdata/perp/funding/oi-weighted', { symbol: 'ETH', limit: '5' }],
+    [['options-flow'], '/v1/marketdata/options/flow', {}],
+    [['options-flow', 'ETH', '--by', 'time', '--interval', '4h', '--start', '2026-11-01', '--end', '1796083200',
+      '--expiry', '2026-12-26', '--limit', '100'], '/v1/marketdata/options/flow',
+      { symbol: 'ETH', by: 'time', interval: '4h', start: '2026-11-01', end: '1796083200', expiry: '2026-12-26',
+        limit: '100' }],
     [['basis'], '/v1/marketdata/futures/basis', {}],
     [['basis', 'BTC', '--exchange', 'deribit', '--ref', 'perp', '--sort', 'expiry', '--limit', '10'],
       '/v1/marketdata/futures/basis', { symbol: 'BTC', exchange: 'deribit', ref: 'perp', sort: 'expiry', limit: '10' }],
@@ -127,6 +132,31 @@ describe('markLegs (the table view; --json is untouched)', () => {
     expect(markLegs({ symbol: 'W', buy_exchange: 'gate', buy_market_status: null, buy_delist_ts: 1796688000,
       sell_exchange: 'kucoin', sell_market_status: null, sell_delist_ts: null }))
       .toEqual({ symbol: 'W', buy_exchange: 'gate (delisting 2026-12-08)', sell_exchange: 'kucoin' });
+  });
+});
+
+describe('flowTable (the options-flow table view; --json is untouched)', () => {
+  const flow = (o) => ({ trades: 1, call_volume: 2, put_volume: 3, put_call_ratio: 1.5, call_premium_usd: 10,
+    put_premium_usd: 20, put_call_premium_ratio: 2, call_net_premium_usd: -4, put_net_premium_usd: 6,
+    net_premium_usd: 2, ...o });
+  const shown = (o) => ({ trades: 1, put_call_ratio: 1.5, call_premium_usd: 10, put_premium_usd: 20,
+    call_net_premium_usd: -4, put_net_premium_usd: 6, net_premium_usd: 2, ...o });
+
+  it('one row per expiry, then the total labelled "total"', () => {
+    expect(flowTable({ symbol: 'BTC', by: 'expiry', notes: [], total: flow({ trades: 9 }),
+      expiries: [flow({ expiry: '2026-12-05' })] }))
+      .toEqual([shown({ expiry: '2026-12-05' }), shown({ expiry: 'total', trades: 9 })]);
+  });
+
+  it('one row per bucket by ts with --by time, a null ratio kept', () => {
+    expect(flowTable({ symbol: 'SOL', by: 'time', interval: '1h', total: flow({ put_call_ratio: null }),
+      buckets: [flow({ ts: 1796083200, put_call_ratio: null })] }))
+      .toEqual([shown({ ts: 1796083200, put_call_ratio: null }), shown({ ts: 'total', put_call_ratio: null })]);
+  });
+
+  it('with no rows, the whole answer, so its notes show', () => {
+    const r = { symbol: 'BTC', by: 'expiry', notes: ['no trades'], total: flow({ trades: 0 }), expiries: [] };
+    expect(flowTable(r)).toBe(r);
   });
 });
 
