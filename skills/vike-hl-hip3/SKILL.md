@@ -12,12 +12,13 @@ HIP-3 markets are perps that a third party (a "builder DEX": `xyz`, `para`, ...)
 
 Use the first of these that is available:
 
-1. **MCP:** the `hl_market` tool with `view: "hip3"` (optional `category`, `sort`, `order`, `limit`), or `view: "hip3_history"` with `market` (optional `start`, `end`, `interval`, `limit`, `cursor`).
+1. **MCP:** the `hl_market` tool with `view: "hip3"` (optional `category`, `sort`, `order`, `limit`, `min_oi_usd`), or `view: "hip3_history"` with `market` (optional `start`, `end`, `interval`, `limit`, `cursor`).
 2. **CLI:**
    ```bash
    vike-data hl hip3 --json                                              # the whole board, biggest open interest first
    vike-data hl hip3 --category stock,etf,index --sort abs_basis --limit 10 --json   # furthest from their oracle, either way
    vike-data hl hip3 --category stock --sort rate --order asc --limit 10 --json      # most negative funding first (shorts pay)
+   vike-data hl hip3 --sort abs_basis --min-oi-usd 0 --limit 10 --json               # the same with markets under $500k open too
    vike-data hl hip3-history xyz:NVDA --interval 1d --start 2026-11-01 --json        # one market per day, oldest first
    vike-data hl hip3-history xyz:NVDA --interval 1h --start 2026-11-01 --all --json  # every hour, following nextCursor
    ```
@@ -38,11 +39,11 @@ Use the first of these that is available:
 | "Oil and gold perps on Hyperliquid" | `hl hip3 --category commodity` |
 | "NVDA perp basis, funding and whale bias this month" | `hl hip3-history xyz:NVDA --interval 1d --start 2026-11-01` |
 
-`--category` takes a comma list of `stock`, `etf`, `index`, `commodity`, `forex`, `rates`, `preipo`, `crypto` (Hyperliquid's own category); omit it for every market, including ones without a category. `--sort` is `oi` (default), `rate`, `basis` or `abs_basis`; `--order desc|asc`; `--limit` up to 1000 (default 500, the whole board; there is no cursor).
+`--category` takes a comma list of `stock`, `etf`, `index`, `commodity`, `forex`, `rates`, `preipo`, `crypto` (Hyperliquid's own category); omit it for every market, including ones without a category. `--sort` is `oi` (default), `rate`, `basis` or `abs_basis`; `--order desc|asc`; `--limit` up to 1000 (default 500, the whole board; there is no cursor); `--min-oi-usd` leaves out markets with less open interest (default 500000 on `rate`, `basis` and `abs_basis`, none on `oi`; `0` for every market).
 
 ## Reading the board
 
-Envelope: `as_of` (the reading), `cohorts_hour` (the settled hour the cohorts come from), `has_more`. Each row:
+Envelope: `as_of` (the reading), `cohorts_hour` (the settled hour the cohorts come from), `min_oi_usd` (the open-interest floor applied), `has_more`. Each row:
 
 - `symbol` (`xyz:NVDA`), `name`, `category`, `dex`, `ts`.
 - `mark_px` (the perp), `oracle_px` (the price the market's operator posts: the share's price while its exchange is open), **`basis` = mark / oracle - 1, a fraction** (0.011 = the perp 1.1 % above the stock). `null` until the mark is known (recorded since 2026-12-01). **While a share's exchange is closed the oracle follows the perp, so `basis` sits near zero**: compare basis during market hours. `premium` is the venue's own premium.
@@ -50,7 +51,7 @@ Envelope: `as_of` (the reading), `cohorts_hour` (the settled hour the cohorts co
 - `open_interest` in units, `open_interest_usd` in USD.
 - `whale_bias` from -1 (all short) to +1 (all long) over the four whale rungs; `null` when no whale holds it. `cohorts` lists per size cohort `long_usd`, `short_usd`, `wallets`.
 
-**Sorting by `rate` or `abs_basis` puts thin markets first**: on 2026-12-02 the top stock by basis had $1.4M open and an annualized funding of 638 %, the second $21k open. Read `open_interest_usd` before calling a number a trade.
+**A `rate`, `basis` or `abs_basis` sort leaves out markets under $500,000 of open interest** (since 2026-12-02: before, $20k-$77k markets led those sorts). `--min-oi-usd 0` brings them back, a higher floor keeps only deep markets; still read `open_interest_usd` before calling a number a trade.
 
 ## Reading one market's history
 

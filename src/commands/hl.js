@@ -124,6 +124,7 @@ export function registerHl(program) {
       ['--label-basis <b>', 'symbol_metrics: current'],
       ['--hours <n>', 'indices: window in hours; large_fills: look-back, max 24'],
       ['--min-usd <usd>', 'large_fills: smallest fill, at least 50000'],
+      ['--min-oi-usd <usd>', 'funding_rates (the board): leave out markets with less open interest in USD (default 500000 on rate | abs_rate, none on oi; 0 = every market)'],
       LIMIT, CURSOR,
     ],
   });
@@ -247,6 +248,7 @@ export function registerHl(program) {
       WALLET, SYMBOL,
       ['--change <c>', 'up | down | mode'],
       ['--min-leverage <x>', 'Smallest new leverage'],
+      ['--min-usd <usd>', 'Smallest position size after the change, in USD (default 10000; 0 = every change)'],
       FEED_WINDOW, END, FEED_ORDER, LIMIT, CURSOR,
     ],
   });
@@ -281,6 +283,7 @@ export function registerHl(program) {
       ['--sort <s>', 'oi (default) | rate | basis | abs_basis'],
       ['--order <o>', 'desc (default) | asc'],
       ['--limit <n>', 'Markets, max 1000 (default 500: the whole board)'],
+      ['--min-oi-usd <usd>', 'Leave out markets with less open interest in USD (default 500000 on rate | basis | abs_basis, none on oi; 0 = every market)'],
     ],
     human: hip3Rows,
   });
