@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.34.1
+
+### Patch Changes
+
+- Releases are published by npm trusted publishing from GitHub Actions: no long-lived npm token, and every version carries a provenance attestation linking it to the commit and workflow that built it. No change to commands or skills.
+
 ## 0.34.0
 
 ### Minor Changes
