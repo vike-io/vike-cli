@@ -368,7 +368,7 @@ export function registerHl(program) {
 
   addTool(hl, 'archive', {
     tool: 'hl_archive',
-    desc: 'Index of the Hyperliquid Parquet archive (fills, positions, positions_hourly, cohorts_hourly, wallets_hourly), or a 7-day download link for one file (--view url)',
+    desc: 'Index of the Hyperliquid Parquet archive (fills, positions, positions_hourly, cohorts_hourly, wallets_hourly), or a 1-day download link for one file (--view url)',
     options: [
       view(['datasets', 'url']),
       ['--dataset <d>', 'url: fills | positions | positions_hourly | cohorts_hourly | wallets_hourly'],

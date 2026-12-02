@@ -4,11 +4,13 @@
   "groupings": [
     {
       "title": "Quick start",
-      "description": "Start here. The umbrella skill routes user questions to the right specialized skill below; vike-core covers install and auth; vike-daily-brief is a cheap cross-market rundown.",
+      "description": "Start here. The umbrella skill routes user questions to the right specialized skill below; vike-core covers install and auth; vike-search finds anything by name, symbol, address, ENS name or link; vike-account-usage says how many requests are left; vike-daily-brief is a cheap cross-market rundown.",
       "skills": [
         "vike",
         "vike-core",
-        "vike-daily-brief"
+        "vike-daily-brief",
+        "vike-search",
+        "vike-account-usage"
       ]
     },
     {
@@ -27,7 +29,7 @@
     },
     {
       "title": "Wallets",
-      "description": "Who a wallet is, per-wallet profile, flows, counterparty graphs, incident tracing, relatedness evidence, ENS, batch labelling, label provenance, on Ethereum, BSC, Base and HyperEVM.",
+      "description": "Who a wallet is, a check before sending to an address, per-wallet profile, per-token PnL, flows, first funder, exchange usage, counterparty graphs, incident tracing, relatedness evidence, one transaction's transfers, ENS, batch labelling, label provenance, on Ethereum, BSC, Base and HyperEVM.",
       "skills": [
         "vike-wallet-who-is",
         "vike-wallet-summary",
@@ -43,32 +45,62 @@
         "vike-wallet-pnl-history",
         "vike-wallet-balances",
         "vike-wallet-ens",
-        "vike-wallet-label-provenance"
+        "vike-wallet-label-provenance",
+        "vike-wallet-check",
+        "vike-wallet-positions",
+        "vike-wallet-first-funder",
+        "vike-wallet-exchange-usage",
+        "vike-transaction-lookup"
       ]
     },
     {
-      "title": "CEX perps",
-      "description": "Funding-rate arb and per-symbol venue comparison, cross-venue perp price gaps, open interest and long/short lean per venue, a crowding read that nets open interest against price, and funding carry after costs with the funding history.",
+      "title": "CEX derivatives",
+      "description": "Funding-rate arb and per-symbol venue comparison, cross-venue price gaps now and over time, open interest per venue and the coins with the most, long/short lean per venue, liquidations, a crowding read that nets open interest against price, funding carry after costs, dated-futures basis, and Deribit option flow.",
       "skills": [
         "vike-perp-funding",
         "vike-perp-overview",
         "vike-perp-crowding",
-        "vike-perp-carry"
+        "vike-perp-carry",
+        "vike-perp-open-interest",
+        "vike-perp-spread-history",
+        "vike-perp-liquidations",
+        "vike-futures-basis",
+        "vike-options-flow"
       ]
     },
     {
       "title": "Hyperliquid perps",
-      "description": "Top traders and leaderboards, one-wallet profiles, what copying a wallet would have made, wallet-cohort positioning and its backtest method, single-symbol briefings, liquidation risk, builder codes, and share-card reverse-lookup.",
+      "description": "Top traders and leaderboards, one-wallet profiles, what copying a wallet would have made, single-symbol briefings, HIP-3 stock, index and commodity perps, venue size and the funding board, the order book and its walls, big fills, TWAPs, big deposits and withdrawals, leverage changes, vaults, HYPE holders, liquidation risk, builder codes, share-card reverse-lookup, and the daily Parquet archive.",
       "skills": [
         "vike-hl-top-traders",
         "vike-hl-trader-profile",
         "vike-hl-copy-sim",
         "vike-hl-position-match",
-        "vike-hl-cohort-positioning",
-        "vike-hl-cohort-backtest",
         "vike-hl-asset-briefing",
         "vike-hl-liquidation-radar",
-        "vike-hl-builder-intel"
+        "vike-hl-builder-intel",
+        "vike-hl-hip3",
+        "vike-hl-market-stats",
+        "vike-hl-order-book",
+        "vike-hl-whale-trades",
+        "vike-hl-twaps",
+        "vike-hl-money-flows",
+        "vike-hl-leverage-shifts",
+        "vike-hl-vaults",
+        "vike-hl-hype-holders",
+        "vike-hl-archive"
+      ]
+    },
+    {
+      "title": "Hyperliquid cohorts",
+      "description": "What whales, smart money and losing wallets do on Hyperliquid: positioning now, its trend hour by hour without hindsight, the smart money and whale-vs-shrimp indices, what each cohort is and holds, every coin ranked by a cohort's bias, and how to backtest it.",
+      "skills": [
+        "vike-hl-cohort-positioning",
+        "vike-hl-cohort-trend",
+        "vike-hl-smart-money-index",
+        "vike-hl-cohort-explorer",
+        "vike-hl-cohort-screener",
+        "vike-hl-cohort-backtest"
       ]
     },
     {
@@ -80,11 +112,17 @@
     },
     {
       "title": "Polymarket",
-      "description": "Prediction-market discovery, single-market deep-dives and due diligence (order book, tape, trades with wallets, holders, on-chain settlement), trader profiles, smart-money signals, and the free L2 Parquet archive.",
+      "description": "Prediction-market discovery, finding a market's ids, single-market deep-dives and due diligence, the order book now or at a past moment, every trade with its wallet, resolutions one by one or in bulk, the crypto up/down markets and their Chainlink prices, the wallet leaderboard, trader profiles, smart-money signals, and the L2 Parquet archive.",
       "skills": [
         "vike-polymarket-markets",
+        "vike-polymarket-find-market",
         "vike-polymarket-market-detail",
         "vike-pm-market-diligence",
+        "vike-polymarket-order-book",
+        "vike-polymarket-tape",
+        "vike-polymarket-resolutions",
+        "vike-polymarket-updown",
+        "vike-polymarket-leaderboard",
         "vike-polymarket-trader",
         "vike-polymarket-smart-money",
         "vike-pm-l2-archive"
@@ -92,12 +130,13 @@
     },
     {
       "title": "Predict.fun",
-      "description": "Prediction markets on BNB Chain: the venue at a glance, markets by 24h volume, one market's outcomes, order book and on-chain fills with wallets, a wallet's positions and P&L, and the wallet leaderboard.",
+      "description": "Prediction markets on BNB Chain: the venue at a glance, markets by 24h volume, one market's outcomes, order book and on-chain fills with wallets, a wallet's positions and P&L, where its USDT came from and went, and the wallet leaderboard.",
       "skills": [
         "vike-predictfun-markets",
         "vike-predictfun-market-detail",
         "vike-predictfun-trader",
-        "vike-predictfun-leaderboard"
+        "vike-predictfun-leaderboard",
+        "vike-predictfun-flows"
       ]
     },
     {

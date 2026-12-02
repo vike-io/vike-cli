@@ -482,7 +482,7 @@ questions:
       - "vike-data md oi"
       - "vike-data marketdata oi"
     forbidden: ["vike-data perp oi", "vike-data perp open-interest", "vike-data call perp_open_interest"]
-    skill: vike-perp-overview
+    skill: vike-perp-open-interest
     multi_step: false
 
   - id: perp-open-interest-history
@@ -492,7 +492,7 @@ questions:
       - "vike-data marketdata oi"
     expected_flags: ["--exchange", "--start", "--end", "--interval"]
     forbidden: ["vike-data perp oi", "--days"]
-    skill: vike-perp-overview
+    skill: vike-perp-open-interest
     multi_step: false
 
   - id: perp-long-short
@@ -532,7 +532,7 @@ questions:
       - "vike-data hl hip3-history"
     expected_flags: ["--interval", "--start", "--end", "--all"]
     forbidden: ["vike-data hl hip3 history", "--symbol", "vike-data hl market --view funding_rates"]
-    skill: vike
+    skill: vike-hl-hip3
     multi_step: false
 
   - id: hl-copy-sim
@@ -561,7 +561,7 @@ questions:
       - "vike-data polymarket tape"
     expected_flags: ["--token-id", "--from-ms", "--to-ms", "--event-type"]
     forbidden: ["vike-data polymarket trades "]
-    skill: vike-pm-market-diligence
+    skill: vike-polymarket-tape
     multi_step: false
 
   - id: pm-archive
@@ -584,3 +584,598 @@ questions:
     skill: vike-daily-brief
     multi_step: true
 
+
+  # ─── Hyperliquid: HIP-3, order book, flows, vaults, venue stats ───────
+  - id: hl-hip3-basis-board
+    q: "Which Hyperliquid stock perps trade furthest from the real stock price?"
+    expected_commands:
+      - "vike-data hl hip3"
+    expected_flags: ["--category", "--sort"]
+    forbidden: ["vike-data hl hip3-history", "vike-data md basis"]
+    skill: vike-hl-hip3
+    multi_step: false
+
+  - id: hl-hip3-history-nvda
+    q: "Show me NVDA perp funding and whale bias on Hyperliquid day by day since November 1."
+    expected_commands:
+      - "vike-data hl hip3-history"
+    expected_flags: ["--interval", "--start"]
+    forbidden: ["vike-data md funding", "vike-data candles hl"]
+    skill: vike-hl-hip3
+    multi_step: false
+
+  - id: hl-order-book-squeeze
+    q: "Is a short squeeze building on BTC on Hyperliquid?"
+    expected_commands:
+      - "vike-data hl orders"
+    expected_flags: ["--view", "--symbol"]
+    forbidden: ["vike-data hl squeeze", "vike-data hl book", "vike-data hl liquidations --view squeeze"]
+    skill: vike-hl-order-book
+    multi_step: false
+
+  - id: hl-order-book-pulled-walls
+    q: "Were the big ETH walls on Hyperliquid today real, or pulled before price got there?"
+    expected_commands:
+      - "vike-data hl orders"
+    expected_flags: ["--view", "--symbol", "--outcome"]
+    forbidden: ["vike-data hl walls", "--fake", "--spoof"]
+    skill: vike-hl-order-book
+    multi_step: false
+
+  - id: hl-twaps-symbol
+    q: "Who is TWAP-buying HYPE on Hyperliquid today?"
+    expected_commands:
+      - "vike-data hl twaps"
+    expected_flags: ["--symbol"]
+    forbidden: ["vike-data hl orders --view twap", "vike-data hl twap "]
+    skill: vike-hl-twaps
+    multi_step: false
+
+  - id: hl-twaps-progress
+    q: "How far along is TWAP 2928158?"
+    expected_commands:
+      - "vike-data hl twaps"
+    expected_flags: ["--twap-id"]
+    forbidden: ["vike-data hl twap ", "--id 2928158"]
+    skill: vike-hl-twaps
+    multi_step: false
+
+  - id: hl-ledger-withdrawals
+    q: "Any withdrawals of $1M or more from Hyperliquid in the last day?"
+    expected_commands:
+      - "vike-data hl ledger"
+    expected_flags: ["--event-type", "--min-usd"]
+    forbidden: ["vike-data hl withdrawals", "vike-data hl wallet-activity"]
+    skill: vike-hl-money-flows
+    multi_step: false
+
+  - id: hl-ledger-deposits
+    q: "Who deposited the most on Hyperliquid today?"
+    expected_commands:
+      - "vike-data hl ledger"
+    expected_flags: ["--event-type", "--min-usd"]
+    forbidden: ["vike-data hl deposits", "vike-data hl stats"]
+    skill: vike-hl-money-flows
+    multi_step: false
+
+  - id: hl-leverage-up
+    q: "Who went to 20x or more on Hyperliquid in the last day?"
+    expected_commands:
+      - "vike-data hl leverage-changes"
+    expected_flags: ["--change", "--min-leverage"]
+    forbidden: ["vike-data hl leverage ", "--leverage 20"]
+    skill: vike-hl-leverage-shifts
+    multi_step: false
+
+  - id: hl-leverage-down-btc
+    q: "Are traders cutting leverage on BTC on Hyperliquid?"
+    expected_commands:
+      - "vike-data hl leverage-changes"
+    expected_flags: ["--symbol", "--change"]
+    forbidden: ["vike-data hl leverage ", "--direction down"]
+    skill: vike-hl-leverage-shifts
+    multi_step: false
+
+  - id: hl-vaults-best
+    q: "Best Hyperliquid vaults by PnL this month, at least $1M TVL."
+    expected_commands:
+      - "vike-data hl vaults"
+    expected_flags: ["--sort", "--window", "--min-tvl"]
+    forbidden: ["vike-data hl vault --sort", "--min-usd 1000000"]
+    skill: vike-hl-vaults
+    multi_step: false
+
+  - id: hl-vault-hlp
+    q: "Is HLP making money?"
+    expected_commands:
+      - "vike-data hl vault"
+    forbidden: ["vike-data hl hlp", "vike-data hl vault --view hlp"]
+    skill: vike-hl-vaults
+    multi_step: false
+
+  - id: hl-whale-trades-hype
+    q: "Who is buying HYPE in size on Hyperliquid?"
+    expected_commands:
+      - "vike-data hl market"
+    expected_flags: ["--view", "--symbol", "--min-usd"]
+    forbidden: ["vike-data hl fills", "vike-data hl whales", "vike-data hl wallet-trades --symbol"]
+    skill: vike-hl-whale-trades
+    multi_step: false
+
+  - id: hl-whale-wallet-trades
+    q: "What has 0x90dbb196cacf24bd212b377a0dd62eaad5e8151b been trading lately on Hyperliquid?"
+    expected_commands:
+      - "vike-data hl wallet-trades"
+      - "vike-data hl wallet-activity"
+    expected_flags: ["--limit"]
+    forbidden: ["vike-data wallet transactions", "vike-data hl trades "]
+    skill: vike-hl-whale-trades
+    multi_step: false
+
+  - id: hl-hype-holders-top
+    q: "Who are the biggest HYPE holders?"
+    expected_commands:
+      - "vike-data hl hype-holders"
+    expected_flags: ["--limit"]
+    forbidden: ["vike-data token holders", "vike-data hl holders"]
+    skill: vike-hl-hype-holders
+    multi_step: false
+
+  - id: hl-hype-holders-stakers
+    q: "Who stakes the most HYPE?"
+    expected_commands:
+      - "vike-data hl hype-holders"
+    expected_flags: ["--limit"]
+    forbidden: ["vike-data token holders", "--sort staked", "vike-data hl stakers"]
+    skill: vike-hl-hype-holders
+    multi_step: false
+
+  - id: hl-stats-ecosystem
+    q: "How much open interest is on Hyperliquid, and how did it change in a day?"
+    expected_commands:
+      - "vike-data hl stats"
+      - "vike-data hl market"
+    expected_flags: ["--view"]
+    forbidden: ["vike-data md oi", "vike-data perp oi"]
+    skill: vike-hl-market-stats
+    multi_step: false
+
+  - id: hl-funding-board
+    q: "Which Hyperliquid perps pay the highest funding right now?"
+    expected_commands:
+      - "vike-data hl market"
+    expected_flags: ["--view", "--sort"]
+    forbidden: ["vike-data hl funding", "vike-data perp funding --symbol"]
+    skill: vike-hl-market-stats
+    multi_step: false
+
+  - id: hl-archive-index
+    q: "What Hyperliquid history can I download, and how big are the files?"
+    expected_commands:
+      - "vike-data hl archive"
+    forbidden: ["vike-data polymarket archive", "vike-data hl download"]
+    skill: vike-hl-archive
+    multi_step: false
+
+  - id: hl-archive-fills-url
+    q: "Give me a download link for every Hyperliquid fill on 2026-11-20."
+    expected_commands:
+      - "vike-data hl archive"
+    expected_flags: ["--view", "--dataset", "--date"]
+    forbidden: ["vike-data hl download", "vike-data hl wallet-activity --view fills"]
+    skill: vike-hl-archive
+    multi_step: false
+
+  # ─── Hyperliquid cohorts: trend, indices, explorer, screener ──────────
+  - id: hl-cohort-trend-smart-btc
+    q: "What did smart money do on BTC on Hyperliquid this week?"
+    expected_commands:
+      - "vike-data hl cohort-metrics"
+    expected_flags: ["--axis", "--label-basis", "--hours"]
+    forbidden: ["vike-data token screener", "--smart-money-only", "vike-data hl smart-money"]
+    skill: vike-hl-cohort-trend
+    multi_step: false
+
+  - id: hl-cohort-trend-whales-eth
+    q: "Have Hyperliquid whales been adding to ETH shorts over the last 30 days?"
+    expected_commands:
+      - "vike-data hl cohort-metrics"
+    expected_flags: ["--axis", "--hours"]
+    forbidden: ["vike-data hl whales", "--days 30"]
+    skill: vike-hl-cohort-trend
+    multi_step: false
+
+  - id: hl-smi-now
+    q: "What is the smart money index on ETH on Hyperliquid right now?"
+    expected_commands:
+      - "vike-data hl market"
+    expected_flags: ["--view", "--symbol"]
+    forbidden: ["vike-data hl smi", "vike-data token screener"]
+    skill: vike-hl-smart-money-index
+    multi_step: false
+
+  - id: hl-wsi-history-nvda
+    q: "How did the whale-vs-shrimp index on xyz:NVDA move over the last month?"
+    expected_commands:
+      - "vike-data hl market"
+    expected_flags: ["--view", "--symbol", "--hours"]
+    forbidden: ["vike-data hl wsi", "vike-data hl hip3-history"]
+    skill: vike-hl-smart-money-index
+    multi_step: false
+
+  - id: hl-cohort-explorer-summary
+    q: "How many 3x smart wallets have open positions on Hyperliquid and how leveraged are they?"
+    expected_commands:
+      - "vike-data hl segments"
+    expected_flags: ["--view", "--axis", "--cohort"]
+    forbidden: ["vike-data hl cohorts", "vike-data perp top-traders"]
+    skill: vike-hl-cohort-explorer
+    multi_step: false
+
+  - id: hl-cohort-explorer-size-breakdown
+    q: "How is BTC open interest on Hyperliquid split by position size?"
+    expected_commands:
+      - "vike-data hl market"
+    expected_flags: ["--view", "--symbol"]
+    forbidden: ["vike-data md oi", "vike-data hl oi"]
+    skill: vike-hl-cohort-explorer
+    multi_step: false
+
+  - id: hl-cohort-screener-whales-short
+    q: "Which coins are Hyperliquid whales most short right now?"
+    expected_commands:
+      - "vike-data hl segments"
+    expected_flags: ["--view", "--axis"]
+    forbidden: ["vike-data hl whales", "vike-data hl cohort-metrics --all"]
+    skill: vike-hl-cohort-screener
+    multi_step: false
+
+  - id: hl-cohort-screener-smart-long
+    q: "Where are profitable Hyperliquid wallets most long?"
+    expected_commands:
+      - "vike-data hl segments"
+    expected_flags: ["--view", "--axis"]
+    forbidden: ["vike-data perp top-traders", "vike-data hl smart-money"]
+    skill: vike-hl-cohort-screener
+    multi_step: false
+
+  # ─── Polymarket / Predict.fun ─────────────────────────────────────────
+  - id: pm-leaderboard-week
+    q: "Who were the most profitable Polymarket traders this week?"
+    expected_commands:
+      - "vike-data polymarket leaderboard"
+    expected_flags: ["--window"]
+    forbidden: ["vike-data polymarket smart-money", "vike-data polymarket top-traders"]
+    skill: vike-polymarket-leaderboard
+    multi_step: false
+
+  - id: pm-leaderboard-sports-hit-rate
+    q: "Which Polymarket sports bettors have the best hit rate, excluding bots?"
+    expected_commands:
+      - "vike-data polymarket leaderboard"
+    expected_flags: ["--category", "--sort", "--min-avg-usd"]
+    forbidden: ["--exclude-bots", "--no-bots"]
+    skill: vike-polymarket-leaderboard
+    multi_step: false
+
+  - id: pm-find-closed-updown
+    q: "Find the closed BTC 5-minute up/down markets on Polymarket."
+    expected_commands:
+      - "vike-data polymarket markets"
+    expected_flags: ["--view", "--query", "--active"]
+    forbidden: ["--closed", "--status closed"]
+    skill: vike-polymarket-find-market
+    multi_step: false
+
+  - id: pm-find-token-ids
+    q: "What are the token ids of Polymarket market 0xa5ca27858ef5676943b3961ab3e14d9cd7c614fe33591c14e0f6023c7a9391c8?"
+    expected_commands:
+      - "vike-data polymarket markets"
+      - "vike-data polymarket market"
+    forbidden: ["vike-data polymarket token", "vike-data candles polymarket"]
+    skill: vike-polymarket-find-market
+    multi_step: false
+
+  - id: pm-order-book-now
+    q: "What's the spread and depth on the Yes token of this Polymarket market right now?"
+    expected_commands:
+      - "vike-data polymarket orderbook"
+    expected_flags: ["--depth"]
+    forbidden: ["vike-data polymarket spread", "vike-data polymarket book "]
+    skill: vike-polymarket-order-book
+    multi_step: false
+
+  - id: pm-order-book-past
+    q: "What did that Polymarket order book look like yesterday at 18:29 UTC?"
+    expected_commands:
+      - "vike-data polymarket orderbook"
+    expected_flags: ["--ts"]
+    forbidden: ["--at ", "--time", "vike-data polymarket archive"]
+    skill: vike-polymarket-order-book
+    multi_step: false
+
+  - id: pm-tape-biggest-bets
+    q: "Who placed the biggest bets on Polymarket market 0xcfc6e088b78e695e831e094f7aa1197c16b2436e5984b12fb9286361804b8e1b today?"
+    expected_commands:
+      - "vike-data polymarket market-trades"
+    expected_flags: ["--from-ms", "--limit"]
+    forbidden: ["vike-data polymarket trades ", "--min-usd"]
+    skill: vike-polymarket-tape
+    multi_step: false
+
+  - id: pm-tape-two-tokens
+    q: "Every trade on these two Polymarket outcome tokens in the last 3 hours."
+    expected_commands:
+      - "vike-data polymarket tape"
+    expected_flags: ["--token-ids", "--from-ms", "--to-ms", "--event-type"]
+    forbidden: ["vike-data polymarket trades ", "--hours"]
+    skill: vike-polymarket-tape
+    multi_step: false
+
+  - id: pm-resolution-one
+    q: "Did Polymarket market 0xa5ca27858ef5676943b3961ab3e14d9cd7c614fe33591c14e0f6023c7a9391c8 resolve, and to what?"
+    expected_commands:
+      - "vike-data polymarket settlement"
+    forbidden: ["vike-data polymarket resolution", "vike-data polymarket result"]
+    skill: vike-polymarket-resolutions
+    multi_step: false
+
+  - id: pm-resolutions-day
+    q: "Which Polymarket markets resolved on December 1, 2026?"
+    expected_commands:
+      - "vike-data polymarket settlements"
+    expected_flags: ["--from-ms", "--to-ms"]
+    forbidden: ["vike-data polymarket resolutions", "--date"]
+    skill: vike-polymarket-resolutions
+    multi_step: false
+
+  - id: pm-updown-price-to-beat
+    q: "What was the BTC price to beat in the 18:55 UTC 5-minute Polymarket market on Dec 1, and did it go up?"
+    expected_commands:
+      - "vike-data polymarket chainlink-prices"
+      - "vike-data polymarket settlement"
+    expected_flags: ["--interval", "--from-ms", "--to-ms"]
+    forbidden: ["vike-data candles hl", "vike-data polymarket price"]
+    skill: vike-polymarket-updown
+    multi_step: true
+
+  - id: pm-updown-win-rate
+    q: "How often did Up win on Polymarket's BTC 5-minute markets on Dec 1, 2026?"
+    expected_commands:
+      - "vike-data polymarket settlements"
+    expected_flags: ["--slug-prefix", "--from-ms", "--to-ms"]
+    forbidden: ["vike-data polymarket resolutions", "--date"]
+    skill: vike-polymarket-updown
+    multi_step: false
+
+  - id: pf-flows-first-funder
+    q: "Who funded Predict.fun wallet 0xb33ba45fbd40429a0e04b0e4e96b1d889e87368a?"
+    expected_commands:
+      - "vike-data predictfun wallet-flows"
+    forbidden: ["vike-data wallet first-funder --chain bnb", "vike-data predictfun funder"]
+    skill: vike-predictfun-flows
+    multi_step: false
+
+  - id: pf-flows-withdrawn
+    q: "Has this Predict.fun trader 0xb33ba45fbd40429a0e04b0e4e96b1d889e87368a withdrawn anything?"
+    expected_commands:
+      - "vike-data predictfun wallet-flows"
+    forbidden: ["vike-data predictfun withdrawals", "vike-data wallet transactions"]
+    skill: vike-predictfun-flows
+    multi_step: false
+
+  # ─── CEX derivatives: liquidations, basis, options, spread history, OI ─
+  - id: md-liquidations-day
+    q: "How much got liquidated across exchanges yesterday, longs vs shorts?"
+    expected_commands:
+      - "vike-data md liquidations"
+      - "vike-data marketdata liquidations"
+    expected_flags: ["--interval"]
+    forbidden: ["vike-data hl liquidations", "vike-data perp liquidations"]
+    skill: vike-perp-liquidations
+    multi_step: false
+
+  - id: md-liquidations-eth-bybit
+    q: "Show the latest ETH short liquidations on Bybit."
+    expected_commands:
+      - "vike-data md liquidations"
+      - "vike-data marketdata liquidations"
+    expected_flags: ["--exchange", "--side"]
+    forbidden: ["vike-data hl liquidations", "--venue"]
+    skill: vike-perp-liquidations
+    multi_step: false
+
+  - id: md-basis-btc-yield
+    q: "What annualized yield does the BTC quarterly future pay over spot?"
+    expected_commands:
+      - "vike-data md basis"
+      - "vike-data marketdata basis"
+    forbidden: ["vike-data md carry", "vike-data perp funding"]
+    skill: vike-futures-basis
+    multi_step: false
+
+  - id: md-basis-eth-curve
+    q: "Show the ETH futures curve, soonest expiry first."
+    expected_commands:
+      - "vike-data md basis"
+      - "vike-data marketdata basis"
+    expected_flags: ["--sort"]
+    forbidden: ["vike-data md carry", "vike-data md curve"]
+    skill: vike-futures-basis
+    multi_step: false
+
+  - id: md-options-flow-btc
+    q: "Are traders buying calls or puts on BTC options today?"
+    expected_commands:
+      - "vike-data md options-flow"
+      - "vike-data marketdata options-flow"
+    forbidden: ["--strike", "vike-data md options "]
+    skill: vike-options-flow
+    multi_step: false
+
+  - id: md-options-flow-eth-daily
+    q: "Daily ETH options put/call ratio for the last week."
+    expected_commands:
+      - "vike-data md options-flow"
+      - "vike-data marketdata options-flow"
+    expected_flags: ["--by", "--interval", "--start"]
+    forbidden: ["--strike", "--days"]
+    skill: vike-options-flow
+    multi_step: false
+
+  - id: md-spreads-history-pair
+    q: "How has the BTC price gap between Binance and OKX moved this week?"
+    expected_commands:
+      - "vike-data md spreads-history"
+      - "vike-data marketdata spreads-history"
+    expected_flags: ["--a", "--b"]
+    forbidden: ["vike-data perp spreads", "--exchange-a"]
+    skill: vike-perp-spread-history
+    multi_step: false
+
+  - id: md-spreads-history-spot-perp
+    q: "Does Bybit ETH spot trade above the Hyperliquid perp this month?"
+    expected_commands:
+      - "vike-data md spreads-history"
+      - "vike-data marketdata spreads-history"
+    expected_flags: ["--market-a", "--interval"]
+    forbidden: ["vike-data perp spreads", "--spot"]
+    skill: vike-perp-spread-history
+    multi_step: false
+
+  - id: md-oi-binance-since-april
+    q: "How has BTC open interest on Binance changed since April, daily?"
+    expected_commands:
+      - "vike-data md oi"
+      - "vike-data marketdata oi"
+    expected_flags: ["--exchange", "--start", "--interval"]
+    forbidden: ["vike-data perp oi", "--days"]
+    skill: vike-perp-open-interest
+    multi_step: false
+
+  - id: md-funding-oi-top
+    q: "Which perps have the most open interest across exchanges?"
+    expected_commands:
+      - "vike-data md funding-oi"
+      - "vike-data marketdata funding-oi"
+    expected_flags: ["--limit"]
+    forbidden: ["vike-data hl market", "vike-data md oi --all"]
+    skill: vike-perp-open-interest
+    multi_step: false
+
+  # ─── On-chain: transactions, checks, funders, exchanges, PnL, search ──
+  - id: tx-lookup-eth
+    q: "What happened in transaction 0x1ada4e165693f671ba5aba8dd93ba4e2d74759d8595a1158eb44973dcafdf6ea?"
+    expected_commands:
+      - "vike-data call transaction_lookup"
+    forbidden: ["vike-data tx ", "vike-data wallet transactions", "vike-data transaction "]
+    skill: vike-transaction-lookup
+    multi_step: false
+
+  - id: tx-lookup-base-fee
+    q: "Did my Base transaction 0xabc... go through and what did it cost?"
+    expected_commands:
+      - "vike-data call transaction_lookup"
+    forbidden: ["vike-data tx ", "--chain base"]
+    skill: vike-transaction-lookup
+    multi_step: false
+
+  - id: wallet-check-before-send
+    q: "Is 0xd90e2f925DA726b50C4Ed8D0Fb90Ad053324F31b safe to send to?"
+    expected_commands:
+      - "vike-data call wallet_check"
+      - "vike-data wallet batch"
+    forbidden: ["vike-data wallet check", "vike-data wallet risk"]
+    skill: vike-wallet-check
+    multi_step: true
+
+  - id: wallet-check-contract-base
+    q: "Is this address a contract or a person: 0x833589fcd6edb6e08f4c7c32d4f71b54bda02913 on Base?"
+    expected_commands:
+      - "vike-data call wallet_check"
+    forbidden: ["vike-data wallet check", "vike-data wallet is-contract"]
+    skill: vike-wallet-check
+    multi_step: false
+
+  - id: wallet-first-funder
+    q: "Who funded 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 first?"
+    expected_commands:
+      - "vike-data wallet first-funder"
+    forbidden: ["vike-data wallet funder ", "vike-data wallet trace --direction in"]
+    skill: vike-wallet-first-funder
+    multi_step: false
+
+  - id: wallet-first-funder-dust
+    q: "Where did this Base wallet 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 get its first coins, dust included?"
+    expected_commands:
+      - "vike-data wallet first-funder"
+    expected_flags: ["--chain", "--min-native", "--min-usd"]
+    forbidden: ["--include-dust", "--dust"]
+    skill: vike-wallet-first-funder
+    multi_step: false
+
+  - id: wallet-exchange-usage
+    q: "Which exchanges does 0x28C6c06298d514Db089934071355E5743bf21d60 use?"
+    expected_commands:
+      - "vike-data wallet exchange-usage"
+    forbidden: ["vike-data wallet exchanges", "vike-data wallet cex"]
+    skill: vike-wallet-exchange-usage
+    multi_step: false
+
+  - id: wallet-exchange-usage-bsc-90d
+    q: "Where did this BSC wallet 0x28C6c06298d514Db089934071355E5743bf21d60 cash out in the last 90 days?"
+    expected_commands:
+      - "vike-data wallet exchange-usage"
+    expected_flags: ["--chain", "--window"]
+    forbidden: ["--days 90", "--period"]
+    skill: vike-wallet-exchange-usage
+    multi_step: false
+
+  - id: wallet-positions-profit
+    q: "Is 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 in profit on Ethereum?"
+    expected_commands:
+      - "vike-data call wallet_positions"
+    forbidden: ["vike-data wallet pnl-history", "vike-data wallet positions"]
+    skill: vike-wallet-positions
+    multi_step: false
+
+  - id: wallet-positions-losses-bsc
+    q: "What are this wallet's 5 biggest losses on BSC: 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045?"
+    expected_commands:
+      - "vike-data call wallet_positions"
+    forbidden: ["vike-data wallet pnl-history", "vike-data wallet positions"]
+    skill: vike-wallet-positions
+    multi_step: false
+
+  - id: search-ens
+    q: "What is the address of vitalik.eth?"
+    expected_commands:
+      - "vike-data search"
+    forbidden: ["vike-data wallet ens", "vike-data ens"]
+    skill: vike-search
+    multi_step: false
+
+  - id: search-filter-words
+    q: "Which exchanges have wallets on Base?"
+    expected_commands:
+      - "vike-data search"
+    forbidden: ["vike-data wallet discover", "--chain base --type"]
+    skill: vike-search
+    multi_step: false
+
+  - id: account-usage-left
+    q: "How many vike requests do I have left?"
+    expected_commands:
+      - "vike-data call account_usage"
+      - "vike-data whoami"
+    forbidden: ["vike-data usage", "vike-data account"]
+    skill: vike-account-usage
+    multi_step: false
+
+  - id: account-usage-anon-reset
+    q: "When does my vike limit reset? I'm signed in anonymously."
+    expected_commands:
+      - "vike-data whoami"
+    forbidden: ["vike-data call account_usage", "vike-data usage"]
+    skill: vike-account-usage
+    multi_step: false
