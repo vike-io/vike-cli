@@ -55,6 +55,19 @@ describe('hl market --view funding_rates', () => {
       .commands.find((c) => c.name() === 'market');
     expect(market.helpInformation()).toContain('funding_rates');
   });
+
+  it('sends the open-interest floor as min_oi_usd, 0 included', async () => {
+    const body = await run(['market', '--view', 'funding_rates', '--sort', 'abs_rate', '--min-oi-usd', '0', '--json']);
+    expect(body.params.arguments).toEqual({ view: 'funding_rates', sort: 'abs_rate', min_oi_usd: '0' });
+  });
+});
+
+describe('hl leverage-changes', () => {
+  it('sends the size floor as min_usd', async () => {
+    const body = await run(['leverage-changes', '--change', 'up', '--min-usd', '1000000', '--json']);
+    expect(body.params.name).toBe('hl_leverage_changes');
+    expect(body.params.arguments).toEqual({ change: 'up', min_usd: '1000000' });
+  });
 });
 
 describe('hl orders', () => {
@@ -163,6 +176,11 @@ describe('hl hip3', () => {
       [{ items: [] }]);
     expect(urls[0].pathname).toBe('/v1/hyperliquid/hip-3');
     expect(queries[0]).toEqual({ category: 'stock,etf', sort: 'abs_basis', limit: '20' });
+  });
+
+  it('sends the open-interest floor as min_oi_usd', async () => {
+    const { queries } = await runRest(['hip3', '--sort', 'rate', '--min-oi-usd', '0'], [{ items: [] }]);
+    expect(queries[0]).toEqual({ sort: 'rate', min_oi_usd: '0' });
   });
 });
 
