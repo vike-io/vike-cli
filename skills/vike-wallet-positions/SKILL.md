@@ -6,7 +6,7 @@ allowed-tools: Bash(vike-data:*)
 
 # vike-wallet-positions
 
-Per-token positions with average-cost PnL for one wallet on one chain. 1 request per call. The `totals` cover every token the wallet traded; `positions` are the top `limit` rows by the chosen sort.
+Per-token positions with average-cost PnL for one wallet on one chain, worked out day by day from its priced transfers: trades set the cost and realize profit or loss, plain transfers never do. 1 request per call. The `totals` cover every token the wallet moved; `positions` are the top `limit` rows by the chosen sort.
 
 ## Example questions
 
@@ -29,24 +29,27 @@ Use the first of these that is available:
    curl -s "https://data.vike.io/v1/onchain/wallets/$A/positions?chain=ethereum&sort=unrealized&limit=20" -H "X-API-KEY: $TOKEN"
    ```
 
-`limit` above 100: the tool (MCP and `call`) silently returns 100; the REST route refuses it with HTTP 422.
+`limit` is 1-100: above it the tool (MCP and `call`) answers `limit must be between 1 and 100, got N` and the REST route HTTP 422.
 
 ## Reading the answer
 
-- `totals`: `realized_pnl_usd`, `unrealized_pnl_usd` (over the tokens where it is known), `tokens_traded`, `tokens_profitable`, `as_of` (when the wallet's lifetime PnL in the rankings was last recomputed, nightly; positions already count trades since then; `null` for a wallet the rankings leave out, such as a routing hub or a dust wallet). Quote these for "is it in profit".
-- `positions[]`: `token_address`, `symbol`, `name`, `bought_qty`, `bought_usd`, `sold_qty`, `sold_usd`, `avg_buy_price`, `avg_sell_price` (USD per token), `realized_pnl_usd`, `balance` (read from the chain now), `price_usd` (latest daily price), `value_usd`, `unrealized_pnl_usd` = balance x (price_usd - avg_buy_price). `null` = not known (no price, or nothing bought).
+- `method`: one sentence saying how the figures are worked out; quote it when the user asks how.
+- `totals`: `realized_pnl_usd`, `unrealized_pnl_usd` (over the tokens where it is known), `tokens_traded` (tokens with a priced transfer), `tokens_profitable`, `tokens_cost_unknown` (positions whose cost is partly or wholly unknown), `as_of` (the newest transfer counted). Quote these for "is it in profit".
+- `positions[]`: `token_address`, `symbol`, `name`, `bought_qty`, `bought_usd`, `sold_qty`, `sold_usd` (trades only), `transferred_in_qty`, `transferred_in_usd`, `transferred_out_qty`, `transferred_out_usd` (plain transfers), `avg_buy_price`, `avg_sell_price` (USD per token, over trades), `realized_pnl_usd`, `balance` (read from the chain now), `price_usd` (latest daily price), `value_usd`, `avg_cost_usd` (cost per unit of what it holds, per the records), `unrealized_pnl_usd` = the units held at a known cost x (price_usd - avg_cost_usd), `unknown_cost_qty`, `cost_basis` (`known`, `partial`, `unknown`). `null` = not known (no price, or no known cost).
 - The chain's coin and its wrapped token (WETH, WBNB, WHYPE) are ONE row under `0x0000000000000000000000000000000000000000`.
-- `found: false`: no priced trade on that chain; try the chain the wallet is active on.
+- `found: false`: no priced transfer on that chain; try the chain the wallet is active on.
 
 ## How the PnL is counted (say it when it matters)
 
-- **Bought = every priced inbound transfer, sold = every priced outbound one**: a swap, a gift, a payment, an exchange withdrawal or deposit and a move between the owner's own wallets all count. A transfer with no USD price (a mint, a pre-listing airdrop) is neither.
-- **Average cost over the whole history, order ignored**: in effect realized = the units both bought and sold x (avg sell - avg buy). Only bought units are realized. A wallet that sold coins it got for free early and later received coins at a higher price shows a large realized LOSS: on Ethereum `0xd8dA6BF2...6045` reads about -$34M on ETH (88,137 ETH sold at an average $934, 14,030 ETH "bought" at $3,389). Treat a huge realized figure on a wallet that receives payments, grants or own-wallet moves as an artefact, not trading.
+- **A trade** is a transfer in a transaction that moved another priced asset the other way (a swap), or one to or from a DEX pool, a DEX router or an exchange (a deposit counts as a sale, a withdrawal as a buy, at that day's price). It sets the cost when it comes in and realizes profit or loss when it goes out.
+- **Any other transfer** (a gift, a payment, a move between the owner's own wallets, a bridge, a donation) comes in at that day's price and goes out at its average cost: it is never a gain or a loss.
+- **In date order**: a sale is matched only against units that came in before it. Units with no recorded priced acquisition (a genesis or presale allocation, a mint or airdrop before the token had a price, coin received by an internal contract call) have no known cost: they realize nothing, are counted in `unknown_cost_qty`, and `cost_basis` says `partial` or `unknown`. Say so instead of calling the position a profit or a loss. On Ethereum `0xd8dA6BF2...6045` (vitalik.eth) reads about +$142 realized on ETH with ~74,000 ETH of unknown cost, not a loss: he gave his ETH away, he did not sell it.
+- A transfer with no USD price is not counted at all.
 - Ethereum stablecoins and disabled tokens are left out.
 
 ## Answer template
 
-> On `<chain>`, `<address>` traded `<tokens_traded>` tokens, `<tokens_profitable>` profitable: realized `$<realized>`, unrealized `$<unrealized>` (as of `<as_of>`). Biggest: `<symbol>` bought `<qty>` at `$<avg_buy>`, sold at `$<avg_sell>`, realized `$<r>`, holds `<balance>` worth `$<value>` (`$<unrealized>`). Average-cost on transfers, not a trade ledger.
+> On `<chain>`, `<address>` moved `<tokens_traded>` tokens, `<tokens_profitable>` profitable: realized `$<realized>`, unrealized `$<unrealized>` (to `<as_of>`; cost unknown on `<tokens_cost_unknown>`). Biggest: `<symbol>` bought `<qty>` at `$<avg_buy>`, sold at `$<avg_sell>`, realized `$<r>`, holds `<balance>` worth `$<value>` at a cost of `$<avg_cost>` (`$<unrealized>`). Average cost from on-chain transfers; plain transfers are never a gain or a loss.
 
 ## Errors
 
