@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.0
+
+### Minor Changes
+
+- 68278c2: 33 new skills, one for every data direction no skill reached (86 skills). Hyperliquid: `vike-hl-hip3`, `vike-hl-order-book`, `vike-hl-twaps`, `vike-hl-money-flows`, `vike-hl-leverage-shifts`, `vike-hl-vaults`, `vike-hl-whale-trades`, `vike-hl-hype-holders`, `vike-hl-market-stats`, `vike-hl-archive`. Hyperliquid cohorts: `vike-hl-cohort-trend`, `vike-hl-smart-money-index`, `vike-hl-cohort-explorer`, `vike-hl-cohort-screener`. Polymarket and Predict.fun: `vike-polymarket-leaderboard`, `vike-polymarket-find-market`, `vike-polymarket-order-book`, `vike-polymarket-tape`, `vike-polymarket-resolutions`, `vike-polymarket-updown`, `vike-predictfun-flows`. CEX derivatives: `vike-perp-liquidations`, `vike-futures-basis`, `vike-options-flow`, `vike-perp-spread-history`, `vike-perp-open-interest`. On-chain and account: `vike-transaction-lookup`, `vike-wallet-check`, `vike-wallet-first-funder`, `vike-wallet-exchange-usage`, `vike-wallet-positions`, `vike-search`, `vike-account-usage`. The umbrella `vike` skill routes to each of them, `skills.sh.json` adds the groups CEX derivatives and Hyperliquid cohorts, and each new skill has two eval questions. Corrected text: an archive link lasts 1 day, not 7 (`hl archive` help, `vike`); the size ladder has 12 rungs (`vike-hl-cohort-positioning`); open interest covers 9 venues and long/short every perp whose open interest is collected (`vike-perp-overview`, `vike-perp-crowding`, `vike`); `perp spreads --symbol X` and `md spreads X` return X's gap whatever its size (their help, `vike-perp-overview`, `vike`); futures basis covers Binance COIN-M (`vike-perp-carry`); `vike-data search` finds Predict.fun markets (`vike-predictfun-markets`); the hourly and daily up/down slugs changed on 2026-11-18 (`vike-pm-l2-archive`, `vike`).
+
 ## 0.32.0
 
 ### Minor Changes
