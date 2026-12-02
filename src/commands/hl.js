@@ -1,5 +1,5 @@
 import { getRest } from '../mcp-client.js';
-import { emit, emitError, isJsonMode } from '../format.js';
+import { emit, emitError, fmtNum, isJsonMode } from '../format.js';
 import { addTool } from './tool-command.js';
 
 // One subcommand per Hyperliquid MCP tool; each takes `--view` (the first view is the default).
@@ -310,6 +310,53 @@ export function registerHl(program) {
         }
         const out = all ? { ...page, items, nextCursor: null } : page;
         emit(isJsonMode(opts) ? out : hip3Rows(out), opts);
+      } catch (err) { emitError(err, opts); }
+    });
+
+  // Copy-trading simulator: REST /v1/hyperliquid/wallets/{address}/copy-sim (the MCP tool is hl_wallet --view
+  // copy_sim). The table is leader vs copier, then capture_ratio and the caveats; --json is the whole answer
+  // (per_symbol, the hourly equity series, caveats.method).
+  hl.command('copy-sim <address>')
+    .description('Would copying this wallet have made money? A minute-by-minute replay of its perps (HIP-3 included) against a copier with fees, slippage, funding, a polling delay and liquidation: leader vs copier PnL, return, drawdown, capture_ratio')
+    .option('--start <t>', 'ISO-8601 UTC (default: 30 days before --end; not before 2026-01-01)')
+    .option('--end <t>', 'ISO-8601 UTC, exclusive (default and latest: the start of the current hour)')
+    .option('--symbols <list>', 'Comma list of perps to copy, e.g. BTC,ETH,xyz:TSLA (default every perp it traded or held)')
+    .option('--capital <usd>', 'The copier\'s starting account in USD, 1 to 1e9 (default 10000)')
+    .option('--ratio <r>', 'Copier size / leader size (default: capital / the leader\'s account value at start)')
+    .option('--delay <d>', 'How often the copier checks the leader: 1m | 5m (default) | 15m | 1h | 4h')
+    .option('--slippage-bps <n>', 'Paid on every copier order, 0-1000 (default 3)')
+    .option('--fee-bps <n>', 'Taker fee on every copier order, 0-100 (default 4.5)')
+    .option('--leverage <x>', 'Cap on the copier\'s account leverage, 1-100: cuts orders, never liquidates earlier (default none)')
+    .option('--json', 'Emit JSON')
+    .action(async (address, opts) => {
+      const { slippageBps, feeBps, ...query } = opts;
+      delete query.json;
+      try {
+        const r = await getRest(`/v1/hyperliquid/wallets/${encodeURIComponent(address)}/copy-sim`,
+          { ...query, slippage_bps: slippageBps, fee_bps: feeBps });   // getRest drops an unset (undefined) flag
+        if (isJsonMode(opts)) return emit(r, opts);
+        const l = r.leader ?? {}, c = r.copier ?? {};
+        console.log(`${r.wallet}  ${r.start} -> ${r.end}  delay ${r.delay}  ratio ${fmtNum(r.ratio)} (${r.ratio_source})`);
+        emit([
+          ['start_equity', l.equity_start, c.capital],
+          ['pnl', l.pnl, c.pnl],
+          ['return_pct', l.return_pct, c.return_pct],
+          ['max_drawdown_pct', null, c.max_drawdown_pct],
+          ['trades', l.trades, c.trades],
+          ['fees', l.fees, c.fees],
+          ['funding', l.funding, c.funding],
+          ['slippage', null, c.slippage],
+          ['liquidated_at', null, c.liquidated_at ?? 'never'],
+        ].map(([metric, leader, copier]) => ({ metric, leader, copier })), opts);
+        console.log(`capture_ratio: ${r.capture_ratio == null ? '-' : fmtNum(r.capture_ratio)}  (copier PnL / (ratio x leader PnL); 1 = kept all of it)`);
+        // Only the caveats that say something: a zero count or an empty list is left out; the method text is in --json.
+        const { method, ...caveats } = r.caveats ?? {};
+        console.log('caveats:');
+        for (const [k, v] of Object.entries(caveats)) {
+          if (v == null || v === 0 || (Array.isArray(v) && !v.length)) continue;
+          console.log(`  ${k}: ${Array.isArray(v) ? v.join(', ') : typeof v === 'number' ? fmtNum(v) : v}`);
+        }
+        if (method?.length) console.log('  method: --json shows caveats.method');
       } catch (err) { emitError(err, opts); }
     });
 

@@ -96,5 +96,6 @@ Classification of a found wallet:
 ## Pairs well with
 
 - `vike-hl-trader-profile` for one wallet's full record; `vike-hl-position-match` to find the wallet behind a share card first
+- next: `vike-hl-copy-sim` (`vike-data hl copy-sim <address>`), would copying a top trader have made money after delay, slippage, fees and funding
 - `vike-perp-funding` to see whether the leaders are positioned against funding
 - `vike-candles` for the price action behind a period of PnL

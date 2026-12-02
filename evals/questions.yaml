@@ -535,6 +535,15 @@ questions:
     skill: vike
     multi_step: false
 
+  - id: hl-copy-sim
+    q: "Would copying Hyperliquid wallet 0xfc667adba8d4837586078f4fdcdc29804337ca06 with $5,000 and a 1-hour delay have made money in November 2026?"
+    expected_commands:
+      - "vike-data hl copy-sim"
+    expected_flags: ["--capital", "--delay", "--start", "--end"]
+    forbidden: ["vike-data hl copy-trade", "vike-data perp copy", "--view copy-sim", "--view copy_sim", "--amount"]
+    skill: vike-hl-copy-sim
+    multi_step: false
+
   - id: pm-market-diligence
     q: "Is this Polymarket market liquid? Show the spread and depth of its outcome tokens and whether it resolved on-chain."
     expected_commands:
