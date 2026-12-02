@@ -52,7 +52,7 @@ export function registerMarketdata(program) {
   addTool(cmd, 'spreads [symbol]', {
     path: `${P}/spreads`,
     args: ['symbol'],
-    desc: 'The 10 widest cross-venue price gaps (>= 0.5%): buy on one venue, sell the dearer perp; a symbol filters those 10. Marks a delisting or reduce-only venue',
+    desc: 'The 10 widest cross-venue price gaps (>= 0.5%): buy on one venue, sell the dearer perp; a symbol gives its one row whatever the gap. Marks a delisting or reduce-only venue',
     human: (r) => (Array.isArray(r) ? r.map(markLegs) : r),
   });
 

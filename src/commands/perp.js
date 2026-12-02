@@ -22,7 +22,7 @@ export function registerPerp(program) {
   cmd
     .command('spreads')
     .description('Cross-venue perp price gaps: the 10 widest (buy on one venue, sell on another)')
-    .option('--symbol <s>', 'Filter those 10 to one symbol (often empty). Omit for all.')
+    .option('--symbol <s>', 'One symbol: its cheapest and dearest venue now, whatever the gap. Omit for the 10 widest.')
     .option('--json', 'Emit JSON')
     .action(async (opts) => {
       try {

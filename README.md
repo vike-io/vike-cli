@@ -11,12 +11,17 @@ Ask your agent in plain words; each row is one skill it picks up.
 |---|---|---|
 | The wallet behind a position share card | "Whose 25x ETH long at $3,210 is this?" | `vike-hl-position-match` |
 | Whether whales and profitable wallets are long or short a coin right now | "Are whales long or short BTC?" | `vike-hl-cohort-positioning` |
+| How whales or smart money changed their position in one coin over a day, a week or 30 days, hour by hour without hindsight | "What did smart money do on BTC this week?" | `vike-hl-cohort-trend` |
 | Where liquidations are stacked around the price | "Where are ETH liquidations clustered?" | `vike-hl-liquidation-radar` |
 | Top traders by PnL, ROI, win rate or drawdown | "Who made the most on Hyperliquid this week?" | `vike-hl-top-traders` |
 | Everything about one wallet: positions, PnL, trades, funding, deposits | "Is 0x… any good?" | `vike-hl-trader-profile` |
 | Whether copying a wallet would have made money, after delay, fees and funding | "Would copying 0x… since November have paid?" | `vike-hl-copy-sim` |
 | One page on one coin: price, funding, open interest, positioning, liquidations | "Brief me on HYPE." | `vike-hl-asset-briefing` |
 | Whether whale positioning led the price, tested without look-ahead | "Did smart-money positioning lead BTC?" | `vike-hl-cohort-backtest` |
+| Stock, index and commodity perps against their real price: basis, funding, open interest, whale bias, and their history | "Is NVDA on Hyperliquid trading at a premium?" | `vike-hl-hip3` |
+| Big resting orders, whether they were filled or pulled, who owns the book, and where stops and liquidations would squeeze it | "Is that BTC wall real, and is a squeeze building?" | `vike-hl-order-book` |
+| Slow big orders (TWAPs) across wallets: who, which side, how big, how much done | "Who is TWAP-buying HYPE?" | `vike-hl-twaps` |
+| The largest deposits, withdrawals and transfers on Hyperliquid, across wallets | "Any $1M withdrawals from Hyperliquid today?" | `vike-hl-money-flows` |
 | Fills and liquidations live, as they print | "Show BTC liquidations over $1M as they happen." | `vike-stream` |
 
 **Install (pick one):**
@@ -247,14 +252,28 @@ Downloads go to `./vike-archive/`.
 
 ## For AI agents
 
-This package ships **53 skill playbooks** under [`skills/`](skills/): markdown files an AI coding
+This package ships **86 skill playbooks** under [`skills/`](skills/): markdown files an AI coding
 agent loads so it knows when and how to call each command. [`skills.sh.json`](skills.sh.json) groups
-them by domain (Quick start, Tokens, Wallets, CEX perps, Hyperliquid perps, Candles, Polymarket, Predict.fun, Alerts, Live streams). The
+them by domain (Quick start, Tokens, Wallets, CEX derivatives, Hyperliquid perps, Hyperliquid cohorts, Candles, Polymarket, Predict.fun, Alerts, Live streams). The
 entry point is the umbrella skill `vike`, which routes a question to the specialised skill. Per-tool
 skills read one command; the workflow playbooks chain several: who a wallet is, where its money went,
 whether two wallets are related, token holder diligence and the smart-money trend, Hyperliquid cohort
 positioning and how to backtest it, one trader's profile, what copying a trader would have made, a symbol briefing, liquidation risk, builder
 codes, perp crowding, a Polymarket market's due diligence, Predict.fun markets, wallets and leaderboard, the free L2 archive, a cross-market daily brief.
+
+Every skill, by direction:
+
+- **Quick start**: `vike`, `vike-core`, `vike-daily-brief`, `vike-search`, `vike-account-usage`
+- **Tokens**: `vike-token-search`, `vike-token-research`, `vike-token-transfers`, `vike-token-holders`, `vike-token-holder-diligence`, `vike-token-screener`, `vike-smart-money-discovery`, `vike-token-smart-money-trend`
+- **Wallets**: `vike-wallet-who-is`, `vike-wallet-summary`, `vike-wallet-portfolio`, `vike-wallet-discover`, `vike-wallet-transactions`, `vike-wallet-counterparties`, `vike-wallet-trace`, `vike-follow-the-money`, `vike-wallet-compare`, `vike-wallets-related`, `vike-wallet-batch`, `vike-wallet-pnl-history`, `vike-wallet-balances`, `vike-wallet-ens`, `vike-wallet-label-provenance`, `vike-wallet-check`, `vike-wallet-positions`, `vike-wallet-first-funder`, `vike-wallet-exchange-usage`, `vike-transaction-lookup`
+- **CEX derivatives**: `vike-perp-funding`, `vike-perp-overview`, `vike-perp-crowding`, `vike-perp-carry`, `vike-perp-open-interest`, `vike-perp-spread-history`, `vike-perp-liquidations`, `vike-futures-basis`, `vike-options-flow`
+- **Hyperliquid perps**: `vike-hl-top-traders`, `vike-hl-trader-profile`, `vike-hl-copy-sim`, `vike-hl-position-match`, `vike-hl-asset-briefing`, `vike-hl-liquidation-radar`, `vike-hl-builder-intel`, `vike-hl-hip3`, `vike-hl-market-stats`, `vike-hl-order-book`, `vike-hl-whale-trades`, `vike-hl-twaps`, `vike-hl-money-flows`, `vike-hl-leverage-shifts`, `vike-hl-vaults`, `vike-hl-hype-holders`, `vike-hl-archive`
+- **Hyperliquid cohorts**: `vike-hl-cohort-positioning`, `vike-hl-cohort-trend`, `vike-hl-smart-money-index`, `vike-hl-cohort-explorer`, `vike-hl-cohort-screener`, `vike-hl-cohort-backtest`
+- **Candles**: `vike-candles`
+- **Polymarket**: `vike-polymarket-markets`, `vike-polymarket-find-market`, `vike-polymarket-market-detail`, `vike-pm-market-diligence`, `vike-polymarket-order-book`, `vike-polymarket-tape`, `vike-polymarket-resolutions`, `vike-polymarket-updown`, `vike-polymarket-leaderboard`, `vike-polymarket-trader`, `vike-polymarket-smart-money`, `vike-pm-l2-archive`
+- **Predict.fun**: `vike-predictfun-markets`, `vike-predictfun-market-detail`, `vike-predictfun-trader`, `vike-predictfun-leaderboard`, `vike-predictfun-flows`
+- **Alerts**: `vike-alerts-setup`, `vike-alerts-webhook`
+- **Live streams**: `vike-stream`
 
 ```bash
 npx skills add vike-io/vike-data-cli --list    # see them first
