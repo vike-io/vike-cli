@@ -248,7 +248,7 @@ export function registerHl(program) {
       WALLET, SYMBOL,
       ['--change <c>', 'up | down | mode'],
       ['--min-leverage <x>', 'Smallest new leverage'],
-      ['--min-usd <usd>', 'Smallest position size after the change, in USD (default 10000; 0 = every change)'],
+      ['--min-usd <usd>', 'Smallest position size after the change, in USD (default 10000 across wallets, none with --wallet; 0 = every change)'],
       FEED_WINDOW, END, FEED_ORDER, LIMIT, CURSOR,
     ],
   });
