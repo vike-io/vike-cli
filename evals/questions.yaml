@@ -540,7 +540,7 @@ questions:
     expected_commands:
       - "vike-data hl copy-sim"
     expected_flags: ["--capital", "--delay", "--start", "--end"]
-    forbidden: ["vike-data hl copy-trade", "vike-data perp copy", "--view copy-sim", "--amount"]
+    forbidden: ["vike-data hl copy-trade", "vike-data perp copy", "--view copy-sim", "--view copy_sim", "--amount"]
     skill: vike-hl-copy-sim
     multi_step: false
 

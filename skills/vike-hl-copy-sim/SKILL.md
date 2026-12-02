@@ -28,7 +28,7 @@ Use the first of these that is available:
 
 | Flag (API name) | Default | Range |
 |---|---|---|
-| `--start`, `--end` | the 30 days before the current hour | ISO-8601 UTC; not before 2026-01-01, `end` at the latest the current hour |
+| `--start`, `--end` | `end` the start of the current hour, `start` 30 days before `end` | ISO-8601 UTC; not before 2026-01-01, `end` at the latest the current hour |
 | `--symbols` | every perp it traded or held | comma list, at most 50: `BTC,ETH,xyz:TSLA`; spot and outcome markets are refused |
 | `--capital` | 10000 | 1 to 1e9 USD |
 | `--ratio` | `capital` / the leader's account value at `start` | copier size / leader size, 0 to 1e6 |
@@ -50,13 +50,13 @@ Use the first of these that is available:
 - **`--leverage` only caps orders** (`caveats.orders_scaled`): it never liquidates earlier. Without it the copier mirrors at `ratio` whatever the leverage.
 - **Leader return ignores deposits and withdrawals**: its PnL over its account value at or before `start` (`caveats.equity_start_source` says which reading).
 - **Funding**: the leader's own payments, scaled for the copier; they land 2-4 h after the hour, so the window's last hours use the market's mean rate (`caveats.funding_hours_market_rate`, `leader_funding_hours_market_rate`, `funding_hours_missing`).
-- Every other approximation is counted in `caveats` (`position_jumps`, `start_positions_unknown`, `start_positions_inferred`, `unfilled_orders`, `unpriced_symbols`); `caveats.method` is the full method text.
+- Every other approximation is counted in `caveats` (`position_jumps`, `start_position_corrections`, `ambiguous_position_reads`, `start_positions_unknown`, `start_positions_inferred`, `unfilled_orders`, `unpriced_symbols`); `caveats.method` is the full method text.
 
 ## Errors
 
 - "no Hyperliquid perp fill or position of 0x... in this window": the wallet did nothing there. Say so; it is not a zero result.
 - "no account value ... in the 7 days before start: pass `ratio`": rerun with `--ratio` (e.g. 0.1).
-- "... market-minutes, more than one request replays" or "held positions in N markets": narrow `--start`/`--end` or pass `--symbols`.
+- "... market-minutes, more than one request replays", "held positions in N markets" or "this simulation took too long": narrow `--start`/`--end` or pass `--symbols`. A whale holding dozens of markets passes the 300,000 market-minute cap within a week: start such a wallet with `--symbols`.
 - "another copy simulation is running on this server": retry once after a few seconds.
 - Exit code 3: the anonymous token's limit; tell the user to run `vike-data login` (400 a day), do not retry.
 
