@@ -3,6 +3,22 @@
 
 ![Demo: a free anonymous query from the terminal](https://raw.githubusercontent.com/vike-io/vike-data-cli/main/docs/demo.gif)
 
+## Hyperliquid: what you can ask
+
+Ask your agent in plain words; each row is one skill it picks up.
+
+| You get | Ask | Skill |
+|---|---|---|
+| The wallet behind a position share card | "Whose 25x ETH long at $3,210 is this?" | `vike-hl-position-match` |
+| Whether whales and profitable wallets are long or short a coin right now | "Are whales long or short BTC?" | `vike-hl-cohort-positioning` |
+| Where liquidations are stacked around the price | "Where are ETH liquidations clustered?" | `vike-hl-liquidation-radar` |
+| Top traders by PnL, ROI, win rate or drawdown | "Who made the most on Hyperliquid this week?" | `vike-hl-top-traders` |
+| Everything about one wallet: positions, PnL, trades, funding, deposits | "Is 0x… any good?" | `vike-hl-trader-profile` |
+| Whether copying a wallet would have made money, after delay, fees and funding | "Would copying 0x… since November have paid?" | `vike-hl-copy-sim` |
+| One page on one coin: price, funding, open interest, positioning, liquidations | "Brief me on HYPE." | `vike-hl-asset-briefing` |
+| Whether whale positioning led the price, tested without look-ahead | "Did smart-money positioning lead BTC?" | `vike-hl-cohort-backtest` |
+| Fills and liquidations live, as they print | "Show BTC liquidations over $1M as they happen." | `vike-stream` |
+
 **Install (pick one):**
 ```
 /plugin marketplace add vike-io/vike-data-cli     # Claude Code
