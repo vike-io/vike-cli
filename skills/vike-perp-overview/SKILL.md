@@ -43,7 +43,7 @@ vike-data md spreads-history BTC --a binance --b okx --interval 4h --json   # on
 
 Rows: `symbol`, `buy_exchange`, `buy_price`, `sell_exchange`, `sell_price`, `spread_pct`, and for `buy_` and `sell_` the venue's `market_status` (`delisting`, `reduce_only`, or `null`) and `delist_ts`. Pre-ranked: cite the rows directly, except a row with a delisting or reduce-only leg: its gap is often the delisting itself, not a trade. The `md spreads` table prints such a venue as `binance (delisting 2026-12-08)`.
 
-- **"Spread" is perp vs perp across venues, not spot vs perp.** `buy_exchange` is the cheapest venue and `sell_exchange` the dearest for that symbol.
+- **"Spread" is the cheapest venue to buy, a perp or spot, against the dearest perp to sell.** `buy_exchange` is the cheapest venue and `sell_exchange` the dearest for that symbol.
 - **`--symbol X` returns X's one row whatever the gap**, however small: it answers "where's X cheapest". It is empty only when fewer than two perps quote X in the last 5 minutes.
 - Outliers (> 400 bps off the cross-venue median) are filtered upstream — typically unit-mismatch listings like `1000SHIB` vs `SHIB`, or stale prices.
 - It reads the latest ticker snapshots: a row is a current snapshot, not a forecast.

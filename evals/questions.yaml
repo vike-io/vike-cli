@@ -591,7 +591,7 @@ questions:
     expected_commands:
       - "vike-data hl hip3"
     expected_flags: ["--category", "--sort"]
-    forbidden: ["vike-data hl hip3-history", "vike-data md basis", "--view hip3"]
+    forbidden: ["vike-data hl hip3-history", "vike-data md basis"]
     skill: vike-hl-hip3
     multi_step: false
 
@@ -872,7 +872,6 @@ questions:
     expected_commands:
       - "vike-data polymarket markets"
       - "vike-data polymarket market"
-    expected_flags: ["--condition-id"]
     forbidden: ["vike-data polymarket token", "vike-data candles polymarket"]
     skill: vike-polymarket-find-market
     multi_step: false

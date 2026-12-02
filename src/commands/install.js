@@ -23,7 +23,7 @@ const END = '<!-- vike-skill:end -->';
 
 function readSkillSource() {
   // Umbrella SKILL.md lives at skills/vike/SKILL.md (moved from the repo
-  // root so the skills-CLI auto-discovers all 40 nested skills instead of
+  // root so the skills-CLI auto-discovers every nested skill instead of
   // stopping at the root one). Fallback to the old root path keeps older
   // installs working until they upgrade.
   const here = fileURLToPath(import.meta.url);
