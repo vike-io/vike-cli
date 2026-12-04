@@ -12,17 +12,17 @@ allowed-tools: Bash(vike-data:*)
 
 Use the first of these that is available:
 
-1. **MCP:** the `hl_archive` tool, `view: "datasets"` (the index, default) or `view: "url"` with `dataset` and `date`.
+1. **MCP:** the `hl_archive` tool, `view: "datasets"` (the index, default) or `view: "url"` with `dataset` and `date` (its `url` is a secret, see Fetch: hand it straight to the download, never repeat it in a reply).
 2. **CLI:**
    ```bash
    vike-data hl archive --json                                                       # days, rows and bytes per file, columns, samples
-   vike-data hl archive --view url --dataset cohorts_hourly --date 2026-11-01 --json # a link to one file, valid 1 day
-   vike-data hl archive --view url --dataset positions --date latest --json          # the current open positions (5-minute file)
+   vike-data hl archive --view url --dataset cohorts_hourly --date 2026-11-01 --json > link.json # a link to one file, valid 1 day
+   vike-data hl archive --view url --dataset positions --date latest --json > link.json          # the current open positions (5-minute file)
    ```
 3. **curl:** send `X-API-KEY: $TOKEN` (the credential is `VIKE_API_KEY`, else `api_key` from `~/.vike/config.json`; `vike-core`).
    ```bash
    curl -s "https://data.vike.io/v1/hyperliquid/archive/datasets" -H "X-API-KEY: $TOKEN"
-   curl -s "https://data.vike.io/v1/hyperliquid/archive/url?dataset=fills&date=2026-11-20" -H "X-API-KEY: $TOKEN"
+   curl -s "https://data.vike.io/v1/hyperliquid/archive/url?dataset=fills&date=2026-11-20" -H "X-API-KEY: $TOKEN" -o link.json
    ```
 
 ## Pick the file
@@ -45,10 +45,10 @@ Use the first of these that is available:
 
 ## Fetch (outside this skill's tool grant; hand the user the command)
 
-The `url` answer: `url`, `expires_at`, `expires_in` (86400: **valid 1 day**), `dataset`, `date`, `rows`, `bytes`. The link needs no API key: treat it as a secret and don't paste it anywhere shared.
+The `url` answer: `url`, `expires_at`, `expires_in` (86400: **valid 1 day**), `dataset`, `date`, `rows`, `bytes`. It goes to a file, never into the conversation: the link opens the file with no API key, so it is a secret: don't print, quote or paste it. Read the other fields from the same file (`node -p "require('./link.json').bytes"`; a refusal is its `error`: show it and stop) and let curl take the link from it:
 
 ```bash
-curl -C - -o hl-fills-2026-11-20.parquet "<url>"
+curl -C - -o hl-fills-2026-11-20.parquet "$(node -p "require('./link.json').url")"
 ```
 
 Check `bytes` and tell the user before fetching a `positions` day (1.5 GB). Download the file whole and read the local copy with DuckDB, polars or pyarrow; pointing a reader at the URL turns one file into thousands of range requests.
