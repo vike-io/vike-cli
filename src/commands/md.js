@@ -8,7 +8,7 @@ export function registerMarketdata(program) {
   const cmd = program
     .command('marketdata')
     .alias('md')
-    .description('CEX derivatives market data from the REST API /v1/marketdata: funding history, now and OI-weighted, spreads and their history, open interest, long/short, liquidations, carry screener, dated-futures basis, Deribit option flow');
+    .description('CEX derivatives market data from the REST API /v1/marketdata: funding history, now and OI-weighted, spreads and their history, open interest and its movers, long/short, liquidations, carry screener, dated-futures basis, Deribit option flow, skew and DVOL');
 
   const P = '/v1/marketdata/perp';
   const EXCHANGE = ['--exchange <venue>', 'Only this venue, lower case (e.g. binance); omit for every venue'];
@@ -146,6 +146,48 @@ export function registerMarketdata(program) {
     ],
     human: flowTable,
   });
+
+  // skew and dvol page back in time: --end = the oldest ts of the previous page (has_more says there is more).
+  const VOL_WINDOW = [
+    ['--start <time>', 'From this time, inclusive: ISO-8601 or unix seconds (default: 7 days before --end); on the Free plan more than 30 days back is a 403'],
+    ['--end <time>', 'Before this time, exclusive; same forms (default: the end of the hour in progress); page back with the oldest ts of the previous page'],
+    ['--limit <n>', 'Hours per page, newest first, 1-5000 (default 500)'],
+  ];
+
+  addTool(cmd, 'options-skew [currency]', {
+    path: '/v1/marketdata/options/skew',
+    args: ['currency'],
+    desc: 'Deribit implied-vol skew of BTC (default) or ETH per hour at 7, 30 and 90 days, newest first: atm_iv, iv_call_25, iv_put_25, rr_25 (25-delta risk reversal, negative = puts dearer), bf_25 (butterfly), in vol points; from December 2026',
+    options: [['--tenor <days>', '7 | 30 | 90 (default all three)'], ...VOL_WINDOW],
+    human: rowsOr('items'),
+  });
+
+  addTool(cmd, 'options-dvol [currency]', {
+    path: '/v1/marketdata/options/dvol',
+    args: ['currency'],
+    desc: 'Deribit\'s DVOL, the 30-day implied volatility index of BTC (default) or ETH, as hourly open/high/low/close in vol points, newest first, from 2021-03-24',
+    options: VOL_WINDOW,
+    human: rowsOr('items'),
+  });
+
+  addTool(cmd, 'oi-movers', {
+    path: `${P}/oi/movers`,
+    desc: 'The coins whose open interest, summed over the venues of md oi, rose and fell most over 1h, 4h or 24h: oi_usd, chg_1h_pct, chg_4h_pct, chg_24h_pct (percent), vol_24h_usd, venues',
+    options: [
+      ['--window <w>', 'Rank by the change over 1h | 4h (default) | 24h'],
+      ['--min-oi-usd <usd>', 'Only coins with at least this much open interest in USD (default 10000000)'],
+      ['--limit <n>', 'Coins in rising and in falling, 1-100 (default 10)'],
+    ],
+    human: moversRows,
+  });
+}
+
+// Table view of a movers answer (md oi-movers, hl oi-movers): `rising` then `falling`, each row marked by its side;
+// with neither, the whole answer, so its `note` shows.
+export function moversRows(r) {
+  const rows = [...(r?.rising ?? []).map((x) => ({ side: 'rising', ...x })),
+    ...(r?.falling ?? []).map((x) => ({ side: 'falling', ...x }))];
+  return rows.length ? rows : r;
 }
 
 // Table view of options-flow: the rows (`expiries`, or `buckets` with --by time) in fewer columns, then the

@@ -1179,3 +1179,77 @@ questions:
     forbidden: ["vike-data call account_usage", "vike-data usage"]
     skill: vike-account-usage
     multi_step: false
+
+  # ─── 2026-12-04 routes: liquidation history, cross margin, OI flow, revisions, option vol ───
+  - id: hl-liquidation-heatmap-history
+    q: "How did the BTC liquidation levels held by whales on Hyperliquid move hour by hour since December 1?"
+    expected_commands:
+      - "vike-data hl liquidations"
+    expected_flags: ["--view", "--symbol", "--interval", "--start", "--cohort"]
+    forbidden: ["vike-data hl heatmap", "--bins", "--days"]
+    skill: vike-hl-liquidation-radar
+    multi_step: false
+
+  - id: hl-cross-margin
+    q: "What would a 10% BTC drop liquidate on Hyperliquid through cross margin, other coins included?"
+    expected_commands:
+      - "vike-data hl cross-margin"
+    expected_flags: ["--move"]
+    forbidden: ["vike-data hl liquidations --view cross-margin", "--drop", "--pct"]
+    skill: vike-hl-liquidation-radar
+    multi_step: false
+
+  - id: hl-oi-flow
+    q: "Is BTC open interest on Hyperliquid rising on new longs or new shorts this week?"
+    expected_commands:
+      - "vike-data hl oi-flow"
+    forbidden: ["vike-data md oi", "vike-data hl market --view open_interest", "--symbol"]
+    skill: vike-hl-oi-flow
+    multi_step: false
+
+  - id: hl-oi-movers
+    q: "Which Hyperliquid perps had the biggest open interest jump in the last 4 hours?"
+    expected_commands:
+      - "vike-data hl oi-movers"
+    expected_flags: ["--window"]
+    forbidden: ["vike-data md oi-movers", "--hours"]
+    skill: vike-hl-oi-flow
+    multi_step: false
+
+  - id: hl-revisions
+    q: "Which Hyperliquid wallet labels did vike change on 2026-12-04?"
+    expected_commands:
+      - "vike-data hl revisions"
+    expected_flags: ["--series"]
+    forbidden: ["--date", "vike-data hl stats --view revisions"]
+    skill: vike-hl-revisions
+    multi_step: false
+
+  - id: perp-oi-movers
+    q: "Which coins' open interest across exchanges rose most over the last 24 hours?"
+    expected_commands:
+      - "vike-data md oi-movers"
+      - "vike-data marketdata oi-movers"
+    expected_flags: ["--window"]
+    forbidden: ["vike-data hl oi-movers", "vike-data md oi --movers"]
+    skill: vike-perp-open-interest
+    multi_step: false
+
+  - id: options-skew
+    q: "Are BTC puts more expensive than calls at 30 days on Deribit right now?"
+    expected_commands:
+      - "vike-data md options-skew"
+      - "vike-data marketdata options-skew"
+    expected_flags: ["--tenor"]
+    forbidden: ["vike-data md options-flow", "--expiry", "--strike"]
+    skill: vike-options-vol
+    multi_step: false
+
+  - id: options-dvol
+    q: "How did ETH's DVOL move over the last week?"
+    expected_commands:
+      - "vike-data md options-dvol"
+      - "vike-data marketdata options-dvol"
+    forbidden: ["vike-data md options-flow", "--symbol"]
+    skill: vike-options-vol
+    multi_step: false

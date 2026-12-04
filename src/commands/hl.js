@@ -1,6 +1,7 @@
 import { getRest } from '../mcp-client.js';
 import { emit, emitError, fmtNum, isJsonMode } from '../format.js';
 import { addTool } from './tool-command.js';
+import { moversRows } from './md.js';
 
 // One subcommand per Hyperliquid MCP tool; each takes `--view` (the first view is the default).
 // `hl_perp_top_traders` and `hl_position_match` stay under `perp`, candles under `candles`.
@@ -23,7 +24,7 @@ const WALLET = ['--wallet <a>', 'One wallet (0x + 40 hex)'];
 export function registerHl(program) {
   const hl = program
     .command('hl')
-    .description('Hyperliquid: cohort positioning, wallets, leaderboards, liquidations, markets, builders, vaults');
+    .description('Hyperliquid: cohort positioning, wallets, leaderboards, liquidations, markets, open-interest flow, builders, vaults');
 
   addTool(hl, 'cohort-metrics <symbol>', {
     tool: 'hl_cohort_metrics',
@@ -93,19 +94,39 @@ export function registerHl(program) {
 
   addTool(hl, 'liquidations', {
     tool: 'hl_liquidations',
-    desc: 'Liquidation events, the share of open notional near liquidation per symbol, or one symbol\'s liquidation heatmap',
+    desc: 'Liquidation events, the share of open notional near liquidation per symbol, or one symbol\'s liquidation heatmap, now or step by step over time',
     options: [
       view(['fills', 'risk', 'heatmap']),
       ['--symbol <s>', 'One symbol (required by heatmap)'],
       ['--wallet <a>', 'fills: has this wallet been liquidated'],
-      START, END,
+      ['--start <t>', 'ISO-8601 UTC lower bound; on heatmap it switches to the map over time (Free plan: the last 30 days)'],
+      ['--end <t>', 'ISO-8601 UTC upper bound; heatmap history: exclusive, at most 500 steps a call'],
       ['--direction <d>', 'fills: long | short, the side that was closed'],
-      AXIS, COHORT,
+      ['--min-usd <usd>', 'fills: smallest size_usd'],
+      AXIS,
+      ['--cohort <c>', 'risk: one label on --axis, e.g. whale; heatmap history: who holds the level, all | whales | smart | others | hlp'],
       ['--min-value-usd <usd>', 'risk: smallest open notional a symbol needs to be ranked'],
-      ['--bins <n>', 'heatmap: price bins, 5-500 (default 50)'],
+      ['--bins <n>', 'heatmap now: price bins, 5-500 (default 50)'],
+      ['--at <t>', 'heatmap history: one instant, the last step at or before it (instead of --start/--end)'],
+      ['--interval <i>', 'heatmap history: the step, 5m | 15m (the last 30 days) | 1h (default) | 4h (from 2026-01-01)'],
+      ['--leverage-band <b>', 'heatmap history: all | up_to_5x | 5_to_10x | 10_to_20x | over_20x'],
+      ['--step-pct <p>', 'heatmap history: price bin width in percent, 0.1 | 0.2 | 0.5 (default) | 1.0'],
       ['--limit <n>', 'Rows per page (fills max 5000, risk max 500)'],
       CURSOR,
     ],
+    human: heatmapRows,
+  });
+
+  // What a BTC move liquidates through shared margin: REST /v1/hyperliquid/liquidations/cross-margin (MCP:
+  // hl_liquidations view cross_margin). The table is one row per move; --json keeps each one's coins and top_accounts.
+  addTool(hl, 'cross-margin', {
+    path: '/v1/hyperliquid/liquidations/cross-margin',
+    desc: 'What a BTC move of -40% to +20% liquidates through cross margin: per 1% step the accounts liquidated, the BTC and the other coins they close, their median leverage; hourly from 2026-08-11',
+    options: [
+      ['--at <t>', 'ISO-8601 UTC instant: the newest hour at or before it (default the newest hour; Free plan: the last 30 days)'],
+      ['--move <pct>', 'One BTC move in whole percent, -40 to 20, e.g. -10 (default all 61 steps)'],
+    ],
+    human: (r) => (r?.scenarios?.length ? r.scenarios.map((s) => { const t = { ...s }; delete t.coins; delete t.top_accounts; return t; }) : r),
   });
 
   addTool(hl, 'market', {
@@ -288,33 +309,61 @@ export function registerHl(program) {
     human: hip3Rows,
   });
 
-  hl.command('hip3-history <market>')
-    .description('One HIP-3 market (dex:NAME, the dex lower case: xyz:NVDA) per 1h/4h/1d bucket, oldest first, from 2026-04-02: mark_px, oracle_px, basis, premium, funding, open interest, whale_bias, cohorts')
-    .option('--start <time>', 'From this time, inclusive: ISO-8601 (2026-11-01, 2026-11-01T08:00:00Z) or unix seconds, floored to the interval (default: 7 days before --end)')
-    .option('--end <time>', 'Before this time, exclusive; same forms (default: the end of the bucket in progress)')
-    .option('--interval <i>', '1h (default) | 4h | 1d; 4h and 1d start at 00:00 UTC; at most 10,000 buckets a window')
-    .option('--limit <n>', 'Buckets per page, 1-1000 (default 50; with --all 1000)')
-    .option('--cursor <c>', 'nextCursor from the previous page, verbatim, with the same market, interval, start and end')
-    .option('--all', 'Follow nextCursor to the last page and print every bucket; each page is one billed request')
-    .option('--json', 'Emit JSON')
-    .action(async (market, opts) => {
-      const query = { ...opts };
-      const all = query.all;
-      delete query.all;
-      delete query.json;
-      if (all) query.limit ??= '1000'; // the largest page: the fewest billed requests
-      try {
-        let page = await getRest(`${HIP3}/history`, { market, ...query });
-        const items = [...(page.items ?? [])];
-        while (all && page.nextCursor && page.nextCursor !== query.cursor) {
-          query.cursor = page.nextCursor;
-          page = await getRest(`${HIP3}/history`, { market, ...query });
-          items.push(...(page.items ?? []));
-        }
-        const out = all ? { ...page, items, nextCursor: null } : page;
-        emit(isJsonMode(opts) ? out : hip3Rows(out), opts);
-      } catch (err) { emitError(err, opts); }
-    });
+  const SERIES_START = ['--start <time>', 'From this time, inclusive: ISO-8601 (2026-11-01, 2026-11-01T08:00:00Z) or unix seconds, floored to the interval (default: 7 days before --end)'];
+  const SERIES_END = ['--end <time>', 'Before this time, exclusive; same forms (default: the end of the bucket in progress)'];
+
+  addPaged(hl, 'hip3-history <market>', {
+    to: (market) => [`${HIP3}/history`, { market }],
+    desc: 'One HIP-3 market (dex:NAME, the dex lower case: xyz:NVDA) per 5m/1h/4h/1d bucket, oldest first, from 2026-04-02: mark_px, oracle_px, oracle_changed_at, basis, premium, funding, open interest, whale_bias, cohorts',
+    options: [
+      SERIES_START, SERIES_END,
+      ['--interval <i>', '5m | 1h (default) | 4h | 1d; 4h and 1d start at 00:00 UTC; 5m on the Free plan: the last 30 days; at most 10,000 buckets a window'],
+      ['--limit <n>', 'Buckets per page, 1-1000 (default 50; with --all 1000)'],
+      ['--cursor <c>', 'nextCursor from the previous page, verbatim, with the same market, interval, start and end'],
+    ],
+    human: hip3Rows,
+  });
+
+  // What moved a perp's open interest per bucket: REST /v1/hyperliquid/symbols/{symbol}/oi-flow (MCP: hl_market view
+  // oi_flow). The table shows the USD columns; --json keeps the units, the volume and the fill counts.
+  addPaged(hl, 'oi-flow <symbol>', {
+    to: (symbol) => [`/v1/hyperliquid/symbols/${encodeURIComponent(symbol)}/oi-flow`, {}],
+    desc: 'What moved one perp\'s open interest per 1h/4h/1d bucket, oldest first, from 2026-09-30: new longs, new shorts, closes and liquidations from the fills, net_change, beside Hyperliquid\'s own open_interest and venue_change',
+    options: [
+      ['--start <time>', 'From this time, inclusive: ISO-8601 or unix seconds, floored to the interval (default: 7 days before --end); on the Free plan more than 30 days back is a 403'],
+      SERIES_END,
+      ['--interval <i>', '1h (default) | 4h | 1d; 4h and 1d start at 00:00 UTC'],
+      ['--limit <n>', 'Buckets per page, 1-1000 (default 168; with --all 1000)'],
+      ['--cursor <c>', 'nextCursor from the previous page, verbatim, with the same symbol, interval, start and end'],
+    ],
+    human: (r) => (r?.items?.length ? r.items.map((i) => Object.fromEntries(OI_FLOW_COLS.map((c) => [c, i[c]]))) : r),
+  });
+
+  // REST /v1/hyperliquid/oi-movers (MCP: hl_market view oi_movers); the table is rising then falling.
+  addTool(hl, 'oi-movers', {
+    path: '/v1/hyperliquid/oi-movers',
+    desc: 'The Hyperliquid perps (HIP-3 included) whose open interest rose and fell most over 1h, 4h or 24h: change, change_usd, change_pct (a fraction), funding_rate, volume_24h_usd, oi_to_volume',
+    options: [
+      ['--window <w>', '1h (default) | 4h | 24h'],
+      ['--min-oi-usd <usd>', 'Leave out markets with less open interest in USD (default 10000000; 0 = every market)'],
+      ['--limit <n>', 'Markets per side, 1-500 (default 20)'],
+    ],
+    human: moversRows,
+  });
+
+  // REST /v1/hyperliquid/revisions (MCP: hl_stats view revisions).
+  addPaged(hl, 'revisions <date>', {
+    to: (date) => ['/v1/hyperliquid/revisions', { date }],
+    desc: 'Published values that changed afterwards, one row per change, first seen on one UTC day (YYYY-MM-DD): series, key, field, old_value, new_value, first_seen_at; from December 2026, Free plan the last 30 days',
+    options: [
+      ['--series <s>', 'leaderboard | labels | bias_realized | bias_unrealized | realized_pnl | known_repair (default every series)'],
+      ['--key <k>', 'Only the keys starting with this: a wallet 0x..., an hour 2026-12-03T14:00:00Z or a dataset (liquidations)'],
+      ['--limit <n>', 'Rows per page, 1-10000 (default 1000; with --all 10000)'],
+      ['--cursor <c>', 'nextCursor from the previous page, verbatim, with the same date, series and key'],
+    ],
+    maxLimit: '10000',
+    human: (r) => (r?.items?.length ? r.items : r),
+  });
 
   // Copy-trading simulator: REST /v1/hyperliquid/wallets/{address}/copy-sim (the MCP tool is hl_wallet --view
   // copy_sim). The table is leader vs copier, then capture_ratio and the caveats; --json is the whole answer
@@ -371,11 +420,50 @@ export function registerHl(program) {
 
   addTool(hl, 'archive', {
     tool: 'hl_archive',
-    desc: 'Index of the Hyperliquid Parquet archive (fills, positions, positions_hourly, cohorts_hourly, wallets_hourly), or a 1-day download link for one file (--view url)',
+    desc: 'Index of the Hyperliquid Parquet archive (fills, positions, positions_hourly, cohorts_hourly, wallets_hourly, oi_flow_hourly, liq_levels_hourly, revisions), or a 1-day download link for one file (--view url)',
     options: [
       view(['datasets', 'url']),
-      ['--dataset <d>', 'url: fills | positions | positions_hourly | cohorts_hourly | wallets_hourly'],
+      ['--dataset <d>', 'url: fills | positions | positions_hourly | cohorts_hourly | wallets_hourly | oi_flow_hourly | liq_levels_hourly | revisions'],
       ['--date <d>', 'url: the UTC day, YYYY-MM-DD, or latest (positions only)'],
     ],
   });
+}
+
+// A cursor-paged REST route as one command: `to(arg)` gives the path and the query the positional argument fills, the
+// flags join the query (--step-pct -> step_pct), and --all follows nextCursor to the last page (or a page that hands
+// back the cursor it was sent) at `maxLimit` rows a page, the fewest billed requests.
+function addPaged(group, spec, { to, desc, options, human, maxLimit = '1000' }) {
+  const cmd = group.command(spec).description(desc);
+  for (const [flags, text] of options) cmd.option(flags, text);
+  cmd.option('--all', 'Follow nextCursor to the last page and print every row; each page is one billed request')
+    .option('--json', 'Emit JSON')
+    .action(async (arg, opts) => {
+      const [path, query] = to(arg);
+      for (const [k, v] of Object.entries(opts)) {
+        if (k !== 'all' && k !== 'json') query[k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)] = v;
+      }
+      if (opts.all) query.limit ??= maxLimit;
+      try {
+        let page = await getRest(path, query);
+        const items = [...(page.items ?? [])];
+        while (opts.all && page.nextCursor && page.nextCursor !== query.cursor) {
+          query.cursor = page.nextCursor;
+          page = await getRest(path, query);
+          items.push(...(page.items ?? []));
+        }
+        const out = opts.all ? { ...page, items, nextCursor: null } : page;
+        emit(isJsonMode(opts) ? out : human(out), opts);
+      } catch (err) { emitError(err, opts); }
+    });
+}
+
+const OI_FLOW_COLS = ['ts', 'new_longs_usd', 'new_shorts_usd', 'long_closes_usd', 'short_closes_usd',
+  'long_liquidations_usd', 'short_liquidations_usd', 'net_change_usd', 'venue_change_usd', 'open_interest_usd'];
+
+// Table view of `hl liquidations`: the heatmap over time (`levels`, each step's `bins`) as one row per step and
+// non-empty bin; every other answer as served.
+export function heatmapRows(r) {
+  if (!r?.levels?.length) return r;
+  return r.levels.flatMap((l) => (l.bins ?? []).filter((b) => b.long_usd || b.short_usd)
+    .map((b) => ({ ts: l.ts, mark_price: l.mark_price, ...b })));
 }

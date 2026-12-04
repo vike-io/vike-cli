@@ -5,7 +5,7 @@
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { Command } from 'commander';
-import { registerHl } from '../src/commands/hl.js';
+import { registerHl, heatmapRows } from '../src/commands/hl.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -219,6 +219,88 @@ describe('hl hip3-history', () => {
   it('says in the help that each page is billed', () => {
     const cmd = hlProgram().commands.find((c) => c.name() === 'hl').commands.find((c) => c.name() === 'hip3-history');
     expect(cmd.options.find((o) => o.long === '--all').description).toContain('each page is one billed request');
+  });
+});
+
+describe('hl liquidations --view heatmap (history)', () => {
+  it('sends the history flags to hl_liquidations under their parameter names', async () => {
+    const body = await run([
+      'liquidations', '--view', 'heatmap', '--symbol', 'BTC', '--start', '2026-12-01T00:00:00Z', '--interval', '4h',
+      '--cohort', 'whales', '--leverage-band', 'over_20x', '--step-pct', '1.0', '--json',
+    ]);
+    expect(body.params.name).toBe('hl_liquidations');
+    expect(body.params.arguments).toEqual({
+      view: 'heatmap', symbol: 'BTC', start: '2026-12-01T00:00:00Z', interval: '4h', cohort: 'whales',
+      leverage_band: 'over_20x', step_pct: '1.0',
+    });
+  });
+
+  it('the table: one row per step and non-empty bin; any other answer as served', () => {
+    const bin = (lo, l, s) => ({ price_low: lo, price_high: lo + 1, long_usd: l, short_usd: s });
+    expect(heatmapRows({ symbol: 'BTC', levels: [
+      { ts: 't1', snapshot_ts: 's1', mark_price: 100, bins: [bin(90, 5, 0), bin(95, 0, 0), bin(105, 0, 7)] },
+    ] })).toEqual([
+      { ts: 't1', mark_price: 100, ...bin(90, 5, 0) }, { ts: 't1', mark_price: 100, ...bin(105, 0, 7) },
+    ]);
+    const now = { symbol: 'BTC', bins: [] };
+    expect(heatmapRows(now)).toBe(now);
+    const empty = { symbol: 'BTC', levels: [], note: 'no levels' };
+    expect(heatmapRows(empty)).toBe(empty);
+  });
+});
+
+describe('hl oi-flow, revisions (paged REST)', () => {
+  const page = (ts, nextCursor) => ({ symbol: 'BTC', items: [{ ts }], nextCursor });
+
+  it('oi-flow: the symbol in the path, the flags as the query', async () => {
+    const { urls, queries } = await runRest(['oi-flow', 'xyz:SP500', '--interval', '4h', '--start', '2026-11-01',
+      '--limit', '24'], [page('a', 'c1')]);
+    expect(urls[0].pathname).toBe('/v1/hyperliquid/symbols/xyz%3ASP500/oi-flow');
+    expect(queries[0]).toEqual({ interval: '4h', start: '2026-11-01', limit: '24' });
+  });
+
+  it('oi-flow --all follows nextCursor with 1000-bucket pages', async () => {
+    const { queries, printed } = await runRest(['oi-flow', 'BTC', '--all'], [page('a', 'c1'), page('b', null)]);
+    expect(queries).toEqual([{ limit: '1000' }, { limit: '1000', cursor: 'c1' }]);
+    expect(printed.items.map((i) => i.ts)).toEqual(['a', 'b']);
+    expect(printed.nextCursor).toBeNull();
+  });
+
+  it('revisions: the date and filters as the query; --all pages of 10000', async () => {
+    const { urls, queries } = await runRest(['revisions', '2026-12-04', '--series', 'labels', '--key', '0xab', '--all'],
+      [page('a', 'c1'), page('b', null)]);
+    expect(urls[0].pathname).toBe('/v1/hyperliquid/revisions');
+    expect(queries).toEqual([
+      { date: '2026-12-04', series: 'labels', key: '0xab', limit: '10000' },
+      { date: '2026-12-04', series: 'labels', key: '0xab', limit: '10000', cursor: 'c1' },
+    ]);
+  });
+});
+
+describe('hl oi-movers, cross-margin', () => {
+  it('oi-movers GETs /v1/hyperliquid/oi-movers with min_oi_usd', async () => {
+    const { urls, queries } = await runRest(['oi-movers', '--window', '4h', '--min-oi-usd', '0', '--limit', '5'],
+      [{ rising: [], falling: [] }]);
+    expect(urls[0].pathname).toBe('/v1/hyperliquid/oi-movers');
+    expect(queries[0]).toEqual({ window: '4h', min_oi_usd: '0', limit: '5' });
+  });
+
+  it('cross-margin GETs /v1/hyperliquid/liquidations/cross-margin with at and a negative move', async () => {
+    const { urls, queries } = await runRest(['cross-margin', '--at', '2026-12-04T20:00:00Z', '--move', '-10'],
+      [{ scenarios: [] }]);
+    expect(urls[0].pathname).toBe('/v1/hyperliquid/liquidations/cross-margin');
+    expect(queries[0]).toEqual({ at: '2026-12-04T20:00:00Z', move: '-10' });
+  });
+
+  it('a Free-plan refusal (403) exits 1 with the server\'s message', async () => {
+    vi.stubEnv('VIKE_API_KEY', 'vk_test');
+    vi.stubEnv('VIKE_MCP_URL', 'https://mcp.invalid/mcp');
+    const detail = 'Free accounts get the last 30 days of the open-interest flow; the full history comes with a paid plan';
+    vi.stubGlobal('fetch', vi.fn(async () => ({ status: 403, ok: false, text: async () => JSON.stringify({ detail }) })));
+    const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    await hlProgram().parseAsync(['node', 'vike-data', 'hl', 'oi-flow', 'BTC', '--start', '2026-10-01', '--json']);
+    expect(JSON.parse(out.mock.calls[0][0])).toEqual({ error: `HTTP 403: ${detail}` });
+    expect(process.exitCode).toBe(1);
   });
 });
 

@@ -5,7 +5,7 @@
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { Command } from 'commander';
-import { registerMarketdata, markLegs, flowTable, venueFirst } from '../src/commands/md.js';
+import { registerMarketdata, markLegs, flowTable, venueFirst, moversRows } from '../src/commands/md.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -71,6 +71,14 @@ describe('md', () => {
       '--expiry', '2026-12-26', '--limit', '100'], '/v1/marketdata/options/flow',
       { symbol: 'ETH', by: 'time', interval: '4h', start: '2026-11-01', end: '1796083200', expiry: '2026-12-26',
         limit: '100' }],
+    [['options-skew'], '/v1/marketdata/options/skew', {}],
+    [['options-skew', 'ETH', '--tenor', '30', '--start', '2026-12-01', '--end', '1796083200', '--limit', '48'],
+      '/v1/marketdata/options/skew', { currency: 'ETH', tenor: '30', start: '2026-12-01', end: '1796083200', limit: '48' }],
+    [['options-dvol', 'BTC', '--start', '2026-11-01', '--limit', '24'], '/v1/marketdata/options/dvol',
+      { currency: 'BTC', start: '2026-11-01', limit: '24' }],
+    [['oi-movers'], '/v1/marketdata/perp/oi/movers', {}],
+    [['oi-movers', '--window', '24h', '--min-oi-usd', '50000000', '--limit', '5'], '/v1/marketdata/perp/oi/movers',
+      { window: '24h', min_oi_usd: '50000000', limit: '5' }],
     [['basis'], '/v1/marketdata/futures/basis', {}],
     [['basis', 'BTC', '--exchange', 'deribit', '--ref', 'perp', '--sort', 'expiry', '--limit', '10'],
       '/v1/marketdata/futures/basis', { symbol: 'BTC', exchange: 'deribit', ref: 'perp', sort: 'expiry', limit: '10' }],
@@ -98,6 +106,8 @@ describe('md', () => {
       'HTTP 422: costs must be none, fees or fees_slippage'],
     [429, { error: { code: 'RATE_LIMITED', message: 'Rate limit exceeded', retry_after: 60 } },
       'HTTP 429: Rate limit exceeded'],
+    [403, { detail: 'DVOL history on the Free plan covers the last 30 days: start at or after it, or read the whole history with a paid plan' },
+      'HTTP 403: DVOL history on the Free plan covers the last 30 days: start at or after it, or read the whole history with a paid plan'],
   ])('HTTP %i exits 1 with the server message', async (status, body, message) => {
     const { printed } = await run(['carry'], { status, body });
     expect(printed).toEqual({ error: message });
@@ -177,6 +187,18 @@ describe('flowTable (the options-flow table view; --json is untouched)', () => {
   it('with no rows, the whole answer, so its notes show', () => {
     const r = { symbol: 'BTC', by: 'expiry', notes: ['no trades'], total: flow({ trades: 0 }), expiries: [] };
     expect(flowTable(r)).toBe(r);
+  });
+});
+
+describe('moversRows (the oi-movers table view; --json is untouched)', () => {
+  it('rising then falling, each row marked by its side', () => {
+    expect(moversRows({ window: '4h', rising: [{ symbol: 'A', oi_usd: 2 }], falling: [{ symbol: 'B', oi_usd: 1 }] }))
+      .toEqual([{ side: 'rising', symbol: 'A', oi_usd: 2 }, { side: 'falling', symbol: 'B', oi_usd: 1 }]);
+  });
+
+  it('with no rows, the whole answer, so its note shows', () => {
+    const r = { window: '4h', rising: [], falling: [], note: 'no venue printed in the last hour' };
+    expect(moversRows(r)).toBe(r);
   });
 });
 

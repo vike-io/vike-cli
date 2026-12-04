@@ -55,7 +55,7 @@
     },
     {
       "title": "CEX derivatives",
-      "description": "Funding-rate arb and per-symbol venue comparison, cross-venue price gaps now and over time, open interest per venue and the coins with the most, long/short lean per venue, liquidations, a crowding read that nets open interest against price, funding carry after costs, dated-futures basis, and Deribit option flow.",
+      "description": "Funding-rate arb and per-symbol venue comparison, cross-venue price gaps now and over time, open interest per venue and the coins with the most, long/short lean per venue, liquidations, a crowding read that nets open interest against price, funding carry after costs, dated-futures basis, Deribit option flow, and Deribit implied volatility (skew and DVOL).",
       "skills": [
         "vike-perp-funding",
         "vike-perp-overview",
@@ -65,12 +65,13 @@
         "vike-perp-spread-history",
         "vike-perp-liquidations",
         "vike-futures-basis",
-        "vike-options-flow"
+        "vike-options-flow",
+        "vike-options-vol"
       ]
     },
     {
       "title": "Hyperliquid perps",
-      "description": "Top traders and leaderboards, one-wallet profiles, what copying a wallet would have made, single-symbol briefings, HIP-3 stock, index and commodity perps, venue size and the funding board, the order book and its walls, big fills, TWAPs, big deposits and withdrawals, leverage changes, vaults, HYPE holders, liquidation risk, builder codes, share-card reverse-lookup, and the daily Parquet archive.",
+      "description": "Top traders and leaderboards, one-wallet profiles, what copying a wallet would have made, single-symbol briefings, HIP-3 stock, index and commodity perps, venue size and the funding board, what moved open interest and the biggest open-interest movers, the order book and its walls, big fills, TWAPs, big deposits and withdrawals, leverage changes, vaults, HYPE holders, liquidation risk and what a BTC move liquidates through cross margin, builder codes, share-card reverse-lookup, the daily Parquet archive, and the published values that changed afterwards.",
       "skills": [
         "vike-hl-top-traders",
         "vike-hl-trader-profile",
@@ -81,6 +82,7 @@
         "vike-hl-builder-intel",
         "vike-hl-hip3",
         "vike-hl-market-stats",
+        "vike-hl-oi-flow",
         "vike-hl-order-book",
         "vike-hl-whale-trades",
         "vike-hl-twaps",
@@ -88,7 +90,8 @@
         "vike-hl-leverage-shifts",
         "vike-hl-vaults",
         "vike-hl-hype-holders",
-        "vike-hl-archive"
+        "vike-hl-archive",
+        "vike-hl-revisions"
       ]
     },
     {
