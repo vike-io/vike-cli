@@ -1,6 +1,6 @@
 ---
 name: vike-hl-archive
-description: Need every Hyperliquid fill or position of a day as a file? Daily Parquet files of every fill, every 5-minute snapshot of every open position, every position per hour, the hourly cohort matrix of every coin and every wallet's perp account per hour, one file per UTC day from 2026-05-01, plus the current open positions refreshed every 5 minutes - which days exist, the columns, rows and bytes of each file, and a 1-day download link to one file. Use when the user asks "download Hyperliquid fills for a day" / "I need historical Hyperliquid positions for a backtest" / "bulk Hyperliquid data" / "every trade on Hyperliquid on 2026-11-20" / "Parquet of Hyperliquid cohorts" / "all open positions on Hyperliquid as a file".
+description: Need every Hyperliquid fill or position of a day as a file? Daily Parquet files of every fill, every 5-minute snapshot of every open position, every position per hour, the hourly cohort matrix of every coin, every wallet's perp account per hour, what moved each perp's open interest per hour, the open liquidation levels per coin and hour, and the published values that changed afterwards, one file per UTC day from 2026-05-01, plus the current open positions refreshed every 5 minutes - which days exist, the columns, rows and bytes of each file, and a 1-day download link to one file. Use when the user asks "download Hyperliquid fills for a day" / "I need historical Hyperliquid positions for a backtest" / "bulk Hyperliquid data" / "every trade on Hyperliquid on 2026-11-20" / "Parquet of Hyperliquid cohorts" / "all open positions on Hyperliquid as a file".
 allowed-tools: Bash(vike-data:*)
 ---
 
@@ -18,6 +18,7 @@ Use the first of these that is available:
    vike-data hl archive --json                                                       # days, rows and bytes per file, columns, samples
    vike-data hl archive --view url --dataset cohorts_hourly --date 2026-11-01 --json > link.json # a link to one file, valid 1 day
    vike-data hl archive --view url --dataset positions --date latest --json > link.json          # the current open positions (5-minute file)
+   vike-data hl archive --view url --dataset oi_flow_hourly --date 2026-12-01 --json > link.json # what moved each perp's open interest that day
    ```
 3. **curl:** send `X-API-KEY: $TOKEN` (the credential is `VIKE_API_KEY`, else `api_key` from `~/.vike/config.json`; `vike-core`).
    ```bash
@@ -34,6 +35,9 @@ Use the first of these that is available:
 | `positions_hourly` | one position as last seen in each hour | 9.4M rows, 325 MB | 2026-05-01 |
 | `cohorts_hourly` | one asset x ladder (`axis`) x cohort per hour: `n_wallets`, `position_count`, long/short notional, `bias`: the matrix behind `hl cohort-metrics` | 300k rows, 12.5 MB | 2026-05-01 |
 | `wallets_hourly` | one wallet's perp account per hour: `account_value`, `margin_used`, `total_unrealized_pnl`, `cash_balance_usd`, `num_positions`, `size_cohort`, `spot_usdc`, `abstraction` | 3.1M rows, 97 MB | 2026-05-01 |
+| `oi_flow_hourly` | one perp per hour: new longs, new shorts, closes, liquidations beside Hyperliquid's own open interest, the rows of `hl oi-flow` (`vike-hl-oi-flow`) | read `bytes` in the index | 2026-09-30 |
+| `liq_levels_hourly` | one coin per hour: the open liquidation levels in 1% bands down to -10% for longs and up to +10% for shorts, within 2% and 5%, by holder (whale, smart, retail, HLP) | read `bytes` in the index | read the index |
+| `revisions` | one published value that changed afterwards, the rows of `hl revisions` (`vike-hl-revisions`); a day with no change has no file | small | December 2026 |
 
 `date=latest` exists for `positions` only: every open position now, refreshed about every 5 minutes (`latest.positions` in the index: `snapshot_ts`, `rows`, `bytes`, `assets`, `note`).
 
