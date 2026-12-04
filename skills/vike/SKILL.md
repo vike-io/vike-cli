@@ -79,17 +79,14 @@ When the user wants more than 50 requests a day, or hit the limit, tell them:
 > **For 400 requests a day, sign in with a free vike.io account:**
 >
 > 1. Run `vike-data login`. It opens vike.io in your browser: sign in (Google, GitHub, X or email) and click **Allow**. The CLI saves the sign-in and refreshes it by itself.
-> 2. No browser on this machine (a server, a container)? Get a key at https://vike.io/account?tab=api-keys&utm_source=skill&utm_medium=ai&utm_campaign=cli_skill (starts with `vk_`) and run `vike-data login --api-key vk_...` (or `export VIKE_API_KEY=vk_...`).
+> 2. No browser on this machine (a server, a container)? Get a key at https://vike.io/account?tab=api-keys&utm_source=skill&utm_medium=ai&utm_campaign=cli_skill (starts with `vk_`) and save it yourself: run `vike-data init` and paste the key at its prompt, or set `VIKE_API_KEY` in your shell or CI secrets. Don't paste the key into the chat.
 > 3. Verify: `vike-data doctor`.
 >
 > No account: 50 requests a day. Free account (`vike-data login`): 400 requests a day. Paid plans: https://vike.io/pricing. The MCP server and the REST API share the count.
 
 `vike-data login` waits up to 5 minutes for the user to finish in the browser: run it in the foreground and ask the user to complete the sign-in, do not retry it in a loop.
 
-If using the MCP server directly (without the CLI), authenticate with the key in this header:
-```
-X-API-KEY: vk_...
-```
+If the client talks to the MCP server directly (without the CLI), the user connects it once in the client's own settings: sign in through the client where it offers that, or add an `X-API-KEY` header with their key there. The key never goes through the chat or a tool call: never ask for it and never write it into one.
 
 ---
 
@@ -219,7 +216,7 @@ Any MCP tool, including one with no command of its own, is one `call` away; it p
 vike-data call hl_wallet --args '{"address":"0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045","view":"summary"}'
 ```
 
-**B) Via an MCP connector (recommended when your client has one).** All 84 tools live at `https://data.vike.io/mcp`. Connect the client to that address with the `X-API-KEY` header above, then call a tool by name with its arguments, for example `wallet_summary` with `address` set to a full 0x address.
+**B) Via an MCP connector (recommended when your client has one).** All 84 tools live at `https://data.vike.io/mcp`. The user connects the client to that address in its own settings (sign-in, or the `X-API-KEY` header, as above), then call a tool by name with its arguments, for example `wallet_summary` with `address` set to a full 0x address.
 
 Run `vike-data schema --pretty` (or call MCP `tools/list`) to see the live arg shape for every tool. Always read the schema before constructing arguments — defaults and enum values change.
 
