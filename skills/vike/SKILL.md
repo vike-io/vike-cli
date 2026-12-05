@@ -181,7 +181,7 @@ Pick by the question, then read the named skill for the recipe and the traps. If
 | Find a Polymarket market and its ids from a name, link or slug words (open or closed), or one by condition_id | `vike-data search`, `polymarket markets --view search --query btc-updown` / `--view market --condition-id 0x...` | `vike-polymarket-find-market` |
 | Alerts: create / list / edit / delete / events (transfer and Hyperliquid) | `vike-data alerts ...` / `alerts_*` | `vike-alerts-setup` |
 | Alert delivery to an HTTPS webhook | `vike-data alerts register-webhook`, `test-webhook`, `rotate-secret` | `vike-alerts-webhook` |
-| Live events: HL fills, liquidations, positions, top-10 positions, closed trades, candles, TWAPs, ledger, leverage, funding, cohort flow, bias and leverage; on-chain transfers; Polymarket trades, position changes and new markets | `vike-data stream <hl\|hl-cohorts\|onchain\|polymarket> --channel ...`; `stream info`, `check`, `events`, `connections` | `vike-stream` |
+| Live events: the HL order book order by order with owners, HL fills, liquidations, positions, top-10 positions, closed trades, candles, TWAPs, ledger, leverage, funding, cohort flow, bias and leverage; on-chain transfers; Polymarket trades, position changes and new markets | `vike-data stream <hl\|hl-cohorts\|onchain\|polymarket> --channel ...`; `stream info`, `check`, `events`, `connections` | `vike-stream` |
 | A tool with no command of its own | `vike-data call <tool> --args '{...}'` | this skill |
 | Requests used and left today, plan, when the limit resets | `vike-data call account_usage` / `account_usage` (no command of its own); `vike-data whoami` for an anonymous token | `vike-account-usage` |
 | Install, auth, errors, conventions | — | `vike-core` |

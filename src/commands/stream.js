@@ -15,6 +15,8 @@ const ONE_VALUE_KEYS = new Set(['side', 'direction', 'event', 'axis', 'move', 'r
 // an unknown one with `unknown_channel`.
 const FATAL_ERRORS = new Set(['bad_subscription', 'unknown_channel', 'rate_limited']);
 const FRESH_ERRORS = new Set(['cursor_expired', 'cursor_ahead']);      // resubscribe from now
+// hl.book takes exactly one coin per subscription: `--filter coin=BTC,ETH` becomes one subscription per coin.
+const ONE_COIN_CHANNELS = new Set(['hl.book']);
 
 // `--filter k=v` pairs -> the subscribe frame's filter object. A list key takes comma-separated values and
 // repeats add to it; the server validates the keys and values and names a bad one.
@@ -38,6 +40,23 @@ export function parseFilters(pairs = []) {
     }
   }
   return filter;
+}
+
+// One subscription per channel, and per coin on a one-coin channel (hl.book).
+export function streamSubs(channels, filter, cursor) {
+  const subs = channels.flatMap((channel) => {
+    const one = (coin) => ({
+      id: `${channel}${coin ? `_${coin}` : ''}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 32),
+      channel,
+      filter: coin ? { ...filter, coin: [coin] } : Object.keys(filter).length ? filter : undefined,
+      cursor,
+    });
+    return ONE_COIN_CHANNELS.has(channel) && filter.coin?.length > 1 ? filter.coin.map(one) : [one()];
+  });
+  if (subs.length > MAX_SUBSCRIPTIONS) {
+    throw new Error(`at most ${MAX_SUBSCRIPTIONS} subscriptions per connection, got ${subs.length}`);
+  }
+  return subs;
 }
 
 // The later of two cursors; they are fixed-width, so text order is time order.
@@ -111,7 +130,8 @@ function session({ url, headers, subs, cursors, catchups, out, drain, log, sleep
     const subscribe = (s) => {
       const msg = { action: 'subscribe', id: s.id, channel: s.channel };
       if (s.filter) msg.filter = s.filter;
-      if (cursors.has(s.id)) msg.cursor = cursors.get(s.id);
+      // A snapshot channel (hl.book) takes no cursor: after a drop it starts again with a fresh snapshot.
+      if (cursors.has(s.id) && !s.snapshot) msg.cursor = cursors.get(s.id);
       ws.send(JSON.stringify(msg));
     };
 
@@ -158,6 +178,7 @@ function session({ url, headers, subs, cursors, catchups, out, drain, log, sleep
         for (const s of subs) if (s.channel === f.channel) cursors.set(s.id, later(cursors.get(s.id), f.cursor));
         print(text);
       } else if (f.type === 'subscribed') {
+        if (f.replay?.from === 'snapshot') { const s = subs.find((x) => x.id === f.id); if (s) s.snapshot = true; }
         if (f.cursor) cursors.set(f.id, later(cursors.get(f.id), f.cursor));
         log(`subscribed ${f.id} to ${f.channel} at ${f.cursor} (replay: ${f.replay?.from ?? 'none'})`);
       } else if (f.type === 'error') {
@@ -176,6 +197,11 @@ function session({ url, headers, subs, cursors, catchups, out, drain, log, sleep
           }
           cursors.set(sub.id, f.cursor);
           subscribe(sub);
+        } else if (sub && f.code === 'snapshot_unavailable') {
+          // No book snapshot right now (the producer restarting): ask again after 1, 2, 4, 8, then every 15 s.
+          const n = (catchups.get(sub.id) ?? 0) + 1;
+          catchups.set(sub.id, n);
+          sleep(backoff(n)).then(() => { if (!done) subscribe(sub); });
         } else if (sub && f.code === 'catchup_unavailable') {
           // The server could not read the replay (its store down or the read timing out): retry after 1, 2, 4,
           // 8, 15 s, then continue from now and say which window was skipped.
@@ -237,16 +263,7 @@ export function registerStream(program) {
         }
         if (!opts.channel) throw new Error('--channel is required, e.g. --channel hl.fills (`vike-data stream info` lists the channels)');
         const channels = [...new Set(opts.channel)];
-        if (channels.length > MAX_SUBSCRIPTIONS) {
-          throw new Error(`at most ${MAX_SUBSCRIPTIONS} subscriptions per connection, got ${channels.length}`);
-        }
-        const filter = parseFilters(opts.filter);
-        const subs = channels.map((channel) => ({
-          id: channel.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 32),
-          channel,
-          filter: Object.keys(filter).length ? filter : undefined,
-          cursor: opts.cursor,
-        }));
+        const subs = streamSubs(channels, parseFilters(opts.filter), opts.cursor);
         const log = (line) => process.stderr.write(`vike-data stream: ${line}\n`);
         // The reader went away (`| head -5`): that is the end the user asked for, not an error.
         process.stdout.on('error', (err) => { if (err.code === 'EPIPE') process.exit(0); else throw err; });
