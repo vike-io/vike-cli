@@ -13,6 +13,7 @@ import { registerCandles } from './commands/candles.js';
 // added under registerWallet.
 import { registerInit } from './commands/init.js';
 import { registerInstall } from './commands/install.js';
+import { registerMcp } from './commands/mcp.js';
 import { registerDoctor } from './commands/doctor.js';
 import { registerSchema } from './commands/schema.js';
 import { registerLogin, registerLogout, registerWhoami } from './commands/auth.js';
@@ -62,6 +63,7 @@ registerLogout(program);
 registerWhoami(program);
 registerInit(program);
 registerInstall(program);
+registerMcp(program);
 registerDoctor(program);
 registerSchema(program);
 registerToken(program);

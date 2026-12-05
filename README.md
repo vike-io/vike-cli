@@ -297,6 +297,17 @@ Without a global install: `npx @vike-io/cli install --cursor` (any flag above).
 `vike-data install` replaces only its own `<!-- vike-skill:begin -->` ... `<!-- vike-skill:end -->`
 block in files it does not own.
 
+To connect a client to the MCP server itself, with this CLI's credential (a saved key, or a free anonymous token):
+
+```bash
+vike-data mcp add --cursor        # ~/.cursor/mcp.json
+vike-data mcp add --vscode        # VS Code's user profile (`code --add-mcp`)
+vike-data mcp add --claude-code   # Claude Code, user scope (`claude mcp add-json`)
+vike-data mcp add --gemini        # ~/.gemini/settings.json
+```
+
+After a browser `vike-data login` no key is written: the client signs in to vike.io itself the first time.
+
 ## Environment
 
 | Variable | Default | Purpose |

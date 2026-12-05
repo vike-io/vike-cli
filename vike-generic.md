@@ -11,8 +11,10 @@ All data comes from the MCP server **`https://data.vike.io/mcp`**. Add it once, 
 - **ChatGPT:** add a remote MCP server in the connector settings: URL `https://data.vike.io/mcp`, name `vike`.
   Sign in with OAuth, or send the header `X-API-KEY: vk_…` where ChatGPT offers a header field. Which plans and
   menus offer custom connectors is up to OpenAI.
-- **Gemini CLI:** `gemini mcp add --transport http --header "X-API-KEY: $VIKE_API_KEY" vike https://data.vike.io/mcp`
-- **Claude, Cursor, VS Code and other clients:** https://vike.io/data/api#mcp-clients
+- **Cursor, VS Code, Claude Code, Gemini CLI:** one command, with Node.js installed:
+  `npx @vike-io/cli mcp add --cursor` (or `--vscode`, `--claude-code`, `--gemini`; several at once are fine). It
+  writes the server into the client's settings with a free token, so nothing is copied by hand.
+- **Other clients:** https://vike.io/data/api#mcp-clients
 
 A free vike.io account gives 400 requests a day (sign in, or a key from https://vike.io/account?tab=api-keys).
 Paid plans: https://vike.io/pricing. Save the key in the client's settings yourself: never paste it into the chat.
