@@ -1,6 +1,6 @@
 {
   "name": "vike",
-  "version": "0.35.0",
+  "version": "0.36.0",
   "description": "Hyperliquid, Polymarket, Predict.fun, CEX perps and on-chain wallet data for Gemini CLI: the Vike MCP server (https://data.vike.io/mcp) and its rules. Sign in to vike.io once when Gemini CLI asks: free, 400 requests a day.",
   "mcpServers": {
     "vike": {
