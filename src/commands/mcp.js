@@ -1,9 +1,10 @@
-// `vike-data mcp add --cursor --vscode --claude-code --gemini`: register the Vike MCP server in an AI client with the
-// CLI's own credential, so nobody copies JSON or a key by hand.
+// `vike-data mcp add --cursor --vscode --claude-code --gemini --codex`: register the Vike MCP server in an AI client
+// with the CLI's own credential, so nobody copies JSON or a key by hand.
 //   --cursor       ~/.cursor/mcp.json        mcpServers.vike = { url, headers }
 //   --gemini       ~/.gemini/settings.json   mcpServers.vike = { httpUrl, headers }   (Gemini CLI: httpUrl = Streamable HTTP)
 //   --vscode       `code --add-mcp <json>`   VS Code's own command, into the user profile
 //   --claude-code  `claude mcp add-json vike <json> --scope user`
+//   --codex        ~/.codex/config.toml      [mcp_servers.vike] url + http_headers (Codex config reference)
 // The credential: a key (VIKE_API_KEY or saved) or the anonymous token goes in X-API-KEY; with none at all a free
 // anonymous token is made, as for any command. A browser login's token lives an hour, so it is not written: the client
 // then signs in to vike.io itself (OAuth) the first time it connects.
@@ -40,6 +41,34 @@ function upsertJson(path, entry) {
   return `${mode} ${path}`;
 }
 
+// Replace our `[mcp_servers.vike]` table (and its sub-tables) or append it; every other line stays. No TOML parser:
+// the table is ours and its values are KEY_SHAPE and a plain URL, so nothing needs escaping. null: vike is defined
+// inline (`vike = {...}`), which is not ours to rewrite.
+export function upsertCodexToml(text, url, headers) {
+  if (/^\s*(mcp_servers\.)?"?vike"?\s*=/m.test(text)) return null;
+  const out = [];
+  let ours = false;
+  for (const line of text.split(/\r?\n/)) {
+    const h = line.match(/^\s*\[\[?([^\]]+)\]\]?\s*(#.*)?$/);
+    if (h) ours = /^mcp_servers\."?vike"?(\.|$)/.test(h[1].replace(/\s/g, ''));
+    if (!ours) out.push(line);
+  }
+  while (out.length && out.at(-1).trim() === '') out.pop();
+  const table = ['[mcp_servers.vike]', `url = "${url}"`];
+  if (headers) table.push(`http_headers = { "X-API-KEY" = "${headers['X-API-KEY']}" }`);
+  return `${out.length ? `${out.join('\n')}\n\n` : ''}${table.join('\n')}\n`;
+}
+
+function upsertCodex(path, url, headers) {
+  const text = existsSync(path) ? readFileSync(path, 'utf8') : '';
+  const next = upsertCodexToml(text, url, headers);
+  if (next === null) throw new Error(`${path} defines vike inline: left as it was; add the server by hand`);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, next, { mode: 0o600 });
+  return `${/^\s*\[\s*mcp_servers\."?vike"?\s*\]/m.test(text) ? 'updated' : 'added'} ${path}`
+    + (headers ? '' : ' (then run `codex mcp login vike` to sign in)');
+}
+
 // The client's own command for the shell targets: [program, args].
 export function clientCommand(target, url, headers) {
   const entry = { type: 'http', url, ...(headers && { headers }) };
@@ -66,14 +95,15 @@ export function registerMcp(program) {
   const mcp = program.command('mcp').description('Connect an AI client to the Vike MCP server');
   mcp
     .command('add')
-    .description('Add the Vike MCP server to Cursor, VS Code, Claude Code or Gemini CLI, with this CLI\'s credential')
+    .description('Add the Vike MCP server to Cursor, VS Code, Claude Code, Gemini CLI or Codex, with this CLI\'s credential')
     .option('--cursor', 'Cursor: ~/.cursor/mcp.json')
     .option('--vscode', 'VS Code: its user profile, through `code --add-mcp`')
     .option('--claude-code', 'Claude Code: user scope, through `claude mcp add-json`')
     .option('--gemini', 'Gemini CLI: ~/.gemini/settings.json')
+    .option('--codex', 'Codex: ~/.codex/config.toml')
     .action(async (opts) => {
-      if (!opts.cursor && !opts.vscode && !opts.claudeCode && !opts.gemini) {
-        console.error('No client selected. Use --cursor / --vscode / --claude-code / --gemini (several at once are fine).');
+      if (!opts.cursor && !opts.vscode && !opts.claudeCode && !opts.gemini && !opts.codex) {
+        console.error('No client selected. Use --cursor / --vscode / --claude-code / --gemini / --codex (several at once are fine).');
         process.exitCode = 1;
         return;
       }
@@ -86,11 +116,17 @@ export function registerMcp(program) {
         return;
       }
       const url = getEndpoint();
+      if (!/^https?:\/\/[^\s"'\\]+$/.test(url)) {      // VIKE_MCP_URL can override it; it lands in files and a command line
+        console.error(`vike-data mcp add: ${url} is not a plain http(s) URL`);
+        process.exitCode = 1;
+        return;
+      }
       const steps = [
         ['cursor', () => upsertJson(join(homedir(), '.cursor', 'mcp.json'), { url, ...(cred.headers && { headers: cred.headers }) })],
         ['gemini', () => upsertJson(join(homedir(), '.gemini', 'settings.json'), { httpUrl: url, ...(cred.headers && { headers: cred.headers }) })],
         ['vscode', () => runClient(clientCommand('vscode', url, cred.headers))],
         ['claudeCode', () => runClient(clientCommand('claude', url, cred.headers))],
+        ['codex', () => upsertCodex(join(homedir(), '.codex', 'config.toml'), url, cred.headers)],
       ].filter(([k]) => opts[k]);
       for (const [k, step] of steps) {
         try {

@@ -304,9 +304,26 @@ vike-data mcp add --cursor        # ~/.cursor/mcp.json
 vike-data mcp add --vscode        # VS Code's user profile (`code --add-mcp`)
 vike-data mcp add --claude-code   # Claude Code, user scope (`claude mcp add-json`)
 vike-data mcp add --gemini        # ~/.gemini/settings.json
+vike-data mcp add --codex         # ~/.codex/config.toml
 ```
 
-After a browser `vike-data login` no key is written: the client signs in to vike.io itself the first time.
+After a browser `vike-data login` no key is written: the client signs in to vike.io itself the first time (Codex:
+`codex mcp login vike`).
+
+Gemini CLI can also take this repository as an extension, the MCP server and its rules in one step (it asks you to sign
+in to vike.io the first time):
+
+```bash
+gemini extensions install https://github.com/vike-io/vike-data-cli
+```
+
+Tab completion of commands and flags:
+
+```bash
+eval "$(vike-data completion bash)"                              # in ~/.bashrc (bash 4+)
+eval "$(vike-data completion zsh)"                               # in ~/.zshrc
+vike-data completion powershell | Out-String | Invoke-Expression  # in $PROFILE
+```
 
 ## Environment
 

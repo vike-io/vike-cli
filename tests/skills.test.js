@@ -44,9 +44,16 @@ describe('skills', () => {
   });
 
   // The release bumps package.json only; plugin.json pins what Claude Code users get, so it must follow.
-  it('.claude-plugin/plugin.json carries the package version', () => {
+  it('.claude-plugin/plugin.json and gemini-extension.json carry the package version', () => {
     const json = (f) => JSON.parse(readFileSync(join(ROOT, f), 'utf8'));
     expect(json('.claude-plugin/plugin.json').version).toBe(json('package.json').version);
+    expect(json('gemini-extension.json').version).toBe(json('package.json').version);
+  });
+
+  it('gemini-extension.json: the MCP server and a context file that exists', () => {
+    const ext = JSON.parse(readFileSync(join(ROOT, 'gemini-extension.json'), 'utf8'));
+    expect(ext.mcpServers.vike.httpUrl).toBe('https://data.vike.io/mcp');
+    expect(readFileSync(join(ROOT, ext.contextFileName), 'utf8')).toContain('data.vike.io/mcp');
   });
 
   it('README states the real skill count', () => {

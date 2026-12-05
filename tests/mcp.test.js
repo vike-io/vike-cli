@@ -7,7 +7,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, statSync }
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { clientCommand } from '../src/commands/mcp.js';
+import { clientCommand, upsertCodexToml } from '../src/commands/mcp.js';
 
 const CLI = resolve(fileURLToPath(import.meta.url), '..', '..', 'src', 'index.js');
 const KEY = 'vk_test_0123456789abcdef';
@@ -63,6 +63,22 @@ describe('vike-data mcp add', () => {
     const r = run(['--cursor'], home, { VIKE_API_KEY: 'vk_x" & calc' });
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/characters no vike key has/);
+  });
+
+  it('--codex writes [mcp_servers.vike] into config.toml and keeps every other table', () => {
+    mkdirSync(join(home, '.codex'));
+    const p = join(home, '.codex', 'config.toml');
+    writeFileSync(p, 'model = "o4"\n\n[mcp_servers.vike]\nurl = "https://old"\n\n[mcp_servers.vike.env]\nA = "1"\n\n[mcp_servers.figma]\nurl = "https://mcp.figma.com/mcp"\n');
+    const r = run(['--codex'], home);
+    expect(r.status ?? 0).toBe(0);
+    expect(r.stdout).toMatch(/updated/);
+    expect(readFileSync(p, 'utf8')).toBe('model = "o4"\n\n[mcp_servers.figma]\nurl = "https://mcp.figma.com/mcp"\n\n'
+      + `[mcp_servers.vike]\nurl = "https://data.vike.io/mcp"\nhttp_headers = { "X-API-KEY" = "${KEY}" }\n`);
+  });
+
+  it('upsertCodexToml: a new file, no header after a browser login, an inline vike left alone', () => {
+    expect(upsertCodexToml('', 'https://data.vike.io/mcp')).toBe('[mcp_servers.vike]\nurl = "https://data.vike.io/mcp"\n');
+    expect(upsertCodexToml('[mcp_servers]\nvike = { url = "x" }\n', 'https://data.vike.io/mcp')).toBeNull();
   });
 
   it('the VS Code and Claude Code command lines', () => {

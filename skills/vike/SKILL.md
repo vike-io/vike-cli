@@ -86,7 +86,7 @@ When the user wants more than 50 requests a day, or hit the limit, tell them:
 
 `vike-data login` waits up to 5 minutes for the user to finish in the browser: run it in the foreground and ask the user to complete the sign-in, do not retry it in a loop.
 
-If the client talks to the MCP server directly (without the CLI), the user connects it once: `vike-data mcp add --cursor` (or `--vscode`, `--claude-code`, `--gemini`) writes the server into that client's settings with the CLI's own credential; elsewhere, in the client's own settings, sign in through the client where it offers that, or add an `X-API-KEY` header with their key there. The key never goes through the chat or a tool call: never ask for it and never write it into one.
+If the client talks to the MCP server directly (without the CLI), the user connects it once: `vike-data mcp add --cursor` (or `--vscode`, `--claude-code`, `--gemini`, `--codex`) writes the server into that client's settings with the CLI's own credential; elsewhere, in the client's own settings, sign in through the client where it offers that, or add an `X-API-KEY` header with their key there. The key never goes through the chat or a tool call: never ask for it and never write it into one.
 
 ---
 
