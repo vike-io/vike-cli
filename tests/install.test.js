@@ -5,7 +5,7 @@
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, existsSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, existsSync, readFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,6 +59,30 @@ describe('vike-data install', () => {
     const body = readFileSync(p, 'utf8');
     expect(body).toContain('Keep this line.');
     expect(body).toContain('<!-- vike-skill:begin -->');
+  });
+
+  it('--generic writes ./vike-generic.md, and --all does not', () => {
+    const r = run(['--generic', '--cwd', dir], dir);
+    expect(r.status ?? 0).toBe(0);
+    const body = readFileSync(join(dir, 'vike-generic.md'), 'utf8');
+    expect(body).toContain('https://data.vike.io/mcp');
+    expect(r.stdout).toMatch(/Installed 1 target\(s\)/);
+    const dir2 = mkdtempSync(join(tmpdir(), 'vike-install-'));
+    try {
+      run(['--all', '--cwd', dir2], dir2);
+      expect(existsSync(join(dir2, 'vike-generic.md'))).toBe(false);
+    } finally { rmSync(dir2, { recursive: true, force: true }); }
+  });
+
+  it('vike-generic.md names only tools the skills know', () => {
+    const root = resolve(fileURLToPath(import.meta.url), '..', '..');
+    const skills = readdirSync(join(root, 'skills'))
+      .map((d) => join(root, 'skills', d, 'SKILL.md')).filter(existsSync)
+      .map((p) => readFileSync(p, 'utf8')).join('\n');
+    const generic = readFileSync(join(root, 'vike-generic.md'), 'utf8');
+    const tools = [...generic.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)].map((m) => m[1]);
+    expect(tools.length).toBeGreaterThan(30);
+    expect(tools.filter((t) => !new RegExp(`\\b${t}\\b`).test(skills))).toEqual([]);
   });
 
   it('--all writes to every target (under cwd) at once', () => {

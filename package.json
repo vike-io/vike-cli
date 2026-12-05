@@ -15,7 +15,8 @@
     "scripts/postinstall.js",
     "skills/**",
     "skills.sh.json",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "vike-generic.md"
   ],
   "scripts": {
     "postinstall": "node scripts/postinstall.js",

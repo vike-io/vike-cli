@@ -8,6 +8,8 @@
 //   --copilot   → ./.github/copilot-instructions.md  (same join pattern)
 //   --agents    → ./AGENTS.md              (same join pattern, project-root convention)
 //   --all       → all of the above
+//   --generic   → ./vike-generic.md        (not in --all: plain instructions for ChatGPT, Gemini and other
+//                                           assistants, pasted into their settings by the user)
 //
 // Behaviour: idempotent. For files we don't own (project-root markdown), we
 // detect a fenced "<!-- vike-skill:begin -->...<!-- vike-skill:end -->" block
@@ -33,6 +35,13 @@ function readSkillSource() {
     if (existsSync(candidate)) return readFileSync(candidate, 'utf8');
   }
   throw new Error(`SKILL.md not found under ${root}. Reinstall @vike-io/cli.`);
+}
+
+function readGenericSource() {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const p = resolve(root, 'vike-generic.md');
+  if (!existsSync(p)) throw new Error(`vike-generic.md not found under ${root}. Reinstall @vike-io/cli.`);
+  return readFileSync(p, 'utf8');
 }
 
 function writeStandalone(path, skill) {
@@ -86,14 +95,16 @@ export function registerInstall(program) {
     .option('--copilot', 'Append/update vike block in ./.github/copilot-instructions.md')
     .option('--agents', 'Append/update vike block in ./AGENTS.md')
     .option('--all', 'Install to every supported target')
+    .option('--generic', 'Write ./vike-generic.md: instructions to paste into ChatGPT, Gemini or any other assistant')
     .option('--cwd <dir>', 'Project root (defaults to current directory)')
     .action((opts) => {
       const cwd = opts.cwd ? resolve(opts.cwd) : process.cwd();
       const targets = opts.all
         ? { claude: true, cursor: true, copilot: true, agents: true }
         : opts;
-      if (!targets.claude && !targets.cursor && !targets.copilot && !targets.agents) {
-        console.error('No target selected. Use --claude / --cursor / --copilot / --agents / --all.');
+      if (opts.generic) targets.generic = true;
+      if (!targets.claude && !targets.cursor && !targets.copilot && !targets.agents && !targets.generic) {
+        console.error('No target selected. Use --claude / --cursor / --copilot / --agents / --all / --generic.');
         console.error('Examples:');
         console.error('  vike-data install --claude');
         console.error('  vike-data install --all');
@@ -114,6 +125,7 @@ export function registerInstall(program) {
         if (targets.cursor) results.push(installCursor(skill, cwd));
         if (targets.copilot) results.push(installCopilot(skill, cwd));
         if (targets.agents) results.push(installAgents(skill, cwd));
+        if (targets.generic) results.push(writeStandalone(join(cwd, 'vike-generic.md'), readGenericSource()));
       } catch (e) {
         console.error(`vike-data install: ${e.message}`);
         process.exitCode = 1;
@@ -123,6 +135,11 @@ export function registerInstall(program) {
         const size = (() => { try { return statSync(r.path).size; } catch { return 0; } })();
         console.log(`${r.mode.padEnd(8)} ${r.path}  (${size} bytes)`);
       }
-      console.log(`\nInstalled ${results.length} target(s). Restart your AI client to pick up the skill.`);
+      console.log(`\nInstalled ${results.length} target(s).`
+        + (results.length > (targets.generic ? 1 : 0) ? ' Restart your AI client to pick up the skill.' : ''));
+      if (targets.generic) {
+        console.log('vike-generic.md: paste it into your assistant\'s instructions (or upload it there), and connect '
+          + 'the MCP server https://data.vike.io/mcp in its settings.');
+      }
     });
 }

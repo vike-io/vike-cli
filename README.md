@@ -30,7 +30,10 @@ Ask your agent in plain words; each row is one skill it picks up.
 /plugin marketplace add vike-io/vike-data-cli     # Claude Code
 npx skills add vike-io/vike-data-cli              # Cursor, Codex, Copilot and others
 npm i -g @vike-io/cli                             # the CLI (Node 22+)
+npx @vike-io/cli install --cursor                 # one agent's rules, no global install (--copilot, --agents, --all)
 ```
+ChatGPT, Gemini or any other assistant: paste [`vike-generic.md`](vike-generic.md) into its instructions (or
+`npx @vike-io/cli install --generic` writes it here) and connect `https://data.vike.io/mcp` in its settings.
 Claude Code, step two: `/plugin install vike@vike-io` (the skills plus the Vike MCP server). The MCP server works
 without signing in: 50 requests a day on a free anonymous token, saved in `~/.vike/config.json` and shared with the
 CLI. For 400 run `vike-data login`: Claude Code's own sign-in to the server (`/mcp`) applies after that, or whenever no
@@ -286,7 +289,10 @@ vike-data install --cursor     # ./.cursorrules
 vike-data install --copilot    # ./.github/copilot-instructions.md
 vike-data install --agents     # ./AGENTS.md
 vike-data install --all        # all four
+vike-data install --generic    # ./vike-generic.md: paste into ChatGPT, Gemini or any assistant's instructions
 ```
+
+Without a global install: `npx @vike-io/cli install --cursor` (any flag above).
 
 `vike-data install` replaces only its own `<!-- vike-skill:begin -->` ... `<!-- vike-skill:end -->`
 block in files it does not own.
