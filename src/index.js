@@ -13,6 +13,8 @@ import { registerCandles } from './commands/candles.js';
 // added under registerWallet.
 import { registerInit } from './commands/init.js';
 import { registerInstall } from './commands/install.js';
+import { registerMcp } from './commands/mcp.js';
+import { registerCompletion } from './commands/completion.js';
 import { registerDoctor } from './commands/doctor.js';
 import { registerSchema } from './commands/schema.js';
 import { registerLogin, registerLogout, registerWhoami } from './commands/auth.js';
@@ -62,6 +64,7 @@ registerLogout(program);
 registerWhoami(program);
 registerInit(program);
 registerInstall(program);
+registerMcp(program);
 registerDoctor(program);
 registerSchema(program);
 registerToken(program);
@@ -77,6 +80,7 @@ registerHl(program);
 registerStream(program);
 registerSearch(program);
 registerCall(program);
+registerCompletion(program);     // last: it reads the whole command tree
 
 const _parseT0 = Date.now();
 program.parseAsync(process.argv)

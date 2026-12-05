@@ -10,7 +10,7 @@ const EXPECTED_TOP_LEVEL = [
   'token', 'wallet', 'perp', 'alerts',
   'polymarket', 'predictfun', 'marketdata', 'candles', 'labels',
   'init', 'install', 'doctor', 'schema', 'login', 'logout', 'whoami',
-  'hl', 'stream', 'call', 'search',
+  'hl', 'stream', 'call', 'search', 'mcp', 'completion',
 ];
 
 const EXPECTED_SUBCMDS = {
@@ -32,6 +32,7 @@ const EXPECTED_SUBCMDS = {
        'wallet-trades', 'stats', 'hype-holders', 'archive', 'hip3', 'hip3-history', 'copy-sim',
        'cross-margin', 'oi-flow', 'oi-movers', 'revisions'],
   stream: ['info', 'check', 'events', 'connections'],
+  mcp: ['add'],
 };
 
 describe('command coverage', () => {
@@ -79,6 +80,8 @@ async function loadAllRegisters() {
     registerCandles: (await import('../src/commands/candles.js')).registerCandles,
     registerInit: (await import('../src/commands/init.js')).registerInit,
     registerInstall: (await import('../src/commands/install.js')).registerInstall,
+    registerMcp: (await import('../src/commands/mcp.js')).registerMcp,
+    registerCompletion: (await import('../src/commands/completion.js')).registerCompletion,
     registerDoctor: (await import('../src/commands/doctor.js')).registerDoctor,
     registerSchema: (await import('../src/commands/schema.js')).registerSchema,
     registerLogin: (await import('../src/commands/auth.js')).registerLogin,

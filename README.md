@@ -23,14 +23,17 @@ Ask your agent in plain words; each row is one skill it picks up.
 | Big resting orders, whether they were filled or pulled, who owns the book, and where stops and liquidations would squeeze it | "Is that BTC wall real, and is a squeeze building?" | `vike-hl-order-book` |
 | Slow big orders (TWAPs) across wallets: who, which side, how big, how much done | "Who is TWAP-buying HYPE?" | `vike-hl-twaps` |
 | The largest deposits, withdrawals and transfers on Hyperliquid, across wallets | "Any $1M withdrawals from Hyperliquid today?" | `vike-hl-money-flows` |
-| Fills and liquidations live, as they print | "Show BTC liquidations over $1M as they happen." | `vike-stream` |
+| The order book, fills and liquidations live, as they happen | "Show BTC liquidations over $1M as they happen." | `vike-stream` |
 
 **Install (pick one):**
 ```
 /plugin marketplace add vike-io/vike-data-cli     # Claude Code
 npx skills add vike-io/vike-data-cli              # Cursor, Codex, Copilot and others
 npm i -g @vike-io/cli                             # the CLI (Node 22+)
+npx @vike-io/cli install --cursor                 # one agent's rules, no global install (--copilot, --agents, --all)
 ```
+ChatGPT, Gemini or any other assistant: paste [`vike-generic.md`](vike-generic.md) into its instructions (or
+`npx @vike-io/cli install --generic` writes it here) and connect `https://data.vike.io/mcp` in its settings.
 Claude Code, step two: `/plugin install vike@vike-io` (the skills plus the Vike MCP server). The MCP server works
 without signing in: 50 requests a day on a free anonymous token, saved in `~/.vike/config.json` and shared with the
 CLI. For 400 run `vike-data login`: Claude Code's own sign-in to the server (`/mcp`) applies after that, or whenever no
@@ -106,7 +109,7 @@ removes the others. `vike-data logout` removes it and revokes the browser sign-i
 | **Hyperliquid cohorts** `/v1/hyperliquid/coins/{coin}/cohort-metrics` | Long vs short per cohort, hourly, up to 8,760 hours in one request. Axes: `size` (account value, shrimp to 4x whale), `tier` (position notional), `pnl` (realized-PnL percentile), `pnl_abs` (PnL in dollars). `labelBasis=point_in_time` grades each hour with the label it had then (from 2026-04-07). | free key | [hl-cohorts](https://vike.io/data/hl-cohorts) |
 | **Hyperliquid API** `/v1/hyperliquid` | Trader rankings and leaderboards, 5-minute position snapshots kept for a year, wallet fills, funding and ledger, standing orders and the order book (perp and spot), order walls and fake walls, squeeze maps, liquidations (inferred from snapshots), builders, candles since the start of 2026; closed bars also stream live as the `hl.candles` channel of `wss://stream.vike.io/v1/stream/hl` | free key | [hyperliquid](https://vike.io/data/hyperliquid) |
 | **Predict.fun API** `/v1/predictfun` | Prediction markets on BNB Chain: a venue overview, the market catalog with 24h volume, one market's outcomes and stats, the newest recorded order book (the ~1,000 most active open markets), every on-chain fill with the wallet behind it, per-wallet positions and P&L, and a leaderboard of every wallet by realized and unrealized P&L, volume and fills | free key | [predictfun](https://vike.io/predictfun) |
-| **Event streams** `wss://stream.vike.io/v1/stream/<path>` | Live events with a resume cursor on four paths: `hl` (fills, liquidations, positions, top-10 positions per coin, closed trades, liquidation risk, order walls, candles, TWAPs, ledger, leverage changes, funding), `hl-cohorts` (cohort flow, indices, cohort bias, cohort leverage), `onchain` (transfers on eth, bsc, base, hyperevm), `polymarket` (trades, wallet position changes, resolutions, price moves, new markets). `vike-data stream` reads them; `vike-data stream info` lists every channel and filter. Connections are not counted against the request limit. | free key | [stream channels](https://vike.io/docs/data/reference/stream-channels) |
+| **Event streams** `wss://stream.vike.io/v1/stream/<path>` | Live events on four paths, resumed by cursor after a drop: `hl` (the live order book with each order's owner, which starts again from a fresh snapshot instead; fills, liquidations, positions, top-10 positions per coin, closed trades, liquidation risk, order walls, candles, TWAPs, ledger, leverage changes, funding), `hl-cohorts` (cohort flow, indices, cohort bias, cohort leverage), `onchain` (transfers on eth, bsc, base, hyperevm), `polymarket` (trades, wallet position changes, resolutions, price moves, new markets). `vike-data stream` reads them; `vike-data stream info` lists every channel and filter. Connections are not counted against the request limit. | free key | [stream channels](https://vike.io/docs/data/reference/stream-channels) |
 | **On-chain API** `/v1/onchain` | Wallet summaries, transactions, counterparties, PnL, address labels with per-source provenance, token holders and transfers. Ethereum on every route, BNB Chain on the wallet and token-flow routes, Base on token transfers. | free key | [onchain](https://vike.io/data/onchain) |
 
 Direct links that need no key:
@@ -286,10 +289,41 @@ vike-data install --cursor     # ./.cursorrules
 vike-data install --copilot    # ./.github/copilot-instructions.md
 vike-data install --agents     # ./AGENTS.md
 vike-data install --all        # all four
+vike-data install --generic    # ./vike-generic.md: paste into ChatGPT, Gemini or any assistant's instructions
 ```
+
+Without a global install: `npx @vike-io/cli install --cursor` (any flag above).
 
 `vike-data install` replaces only its own `<!-- vike-skill:begin -->` ... `<!-- vike-skill:end -->`
 block in files it does not own.
+
+To connect a client to the MCP server itself, with this CLI's credential (a saved key, or a free anonymous token):
+
+```bash
+vike-data mcp add --cursor        # ~/.cursor/mcp.json
+vike-data mcp add --vscode        # VS Code's user profile (`code --add-mcp`)
+vike-data mcp add --claude-code   # Claude Code, user scope (`claude mcp add-json`)
+vike-data mcp add --gemini        # ~/.gemini/settings.json
+vike-data mcp add --codex         # ~/.codex/config.toml
+```
+
+After a browser `vike-data login` no key is written: the client signs in to vike.io itself the first time (Codex:
+`codex mcp login vike`).
+
+Gemini CLI can also take this repository as an extension, the MCP server and its rules in one step (it asks you to sign
+in to vike.io the first time):
+
+```bash
+gemini extensions install https://github.com/vike-io/vike-data-cli
+```
+
+Tab completion of commands and flags:
+
+```bash
+eval "$(vike-data completion bash)"                              # in ~/.bashrc (bash 4+)
+eval "$(vike-data completion zsh)"                               # in ~/.zshrc
+vike-data completion powershell | Out-String | Invoke-Expression  # in $PROFILE
+```
 
 ## Environment
 

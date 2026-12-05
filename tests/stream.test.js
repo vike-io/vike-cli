@@ -2,7 +2,7 @@
 
 import { EventEmitter } from 'node:events';
 import { describe, it, expect, vi } from 'vitest';
-import { parseFilters, runStream } from '../src/commands/stream.js';
+import { parseFilters, runStream, streamSubs } from '../src/commands/stream.js';
 
 class FakeSocket extends EventEmitter {
   constructor(url, opts, sockets) {
@@ -182,6 +182,38 @@ describe('runStream', () => {
     expect(log.join('\n')).toMatch(/SKIPPED.*vike-data stream events hl\.fills --cursor 1793178870006-0001/);
     ws.emit('close', 4410, 'replaced');
     await expect(done).resolves.toBe(1);
+  });
+
+  it('hl.book: no cursor after a drop (a fresh snapshot), and snapshot_unavailable asks again', async () => {
+    const BOOK = { id: 'hl_book', channel: 'hl.book', filter: { coin: ['BTC'] } };
+    const { sockets, sleep, done } = start([BOOK, FILLS]);
+    const [ws] = sockets;
+    ws.emit('open');
+    ws.frame({ type: 'subscribed', id: 'hl_book', channel: 'hl.book', cursor: null, replay: { from: 'snapshot', events: null } });
+    ws.frame({ type: 'subscribed', id: 'hl_fills', channel: 'hl.fills', cursor: '1793178870000-0001' });
+    ws.frame({ type: 'event', ids: ['hl_book'], channel: 'hl.book', cursor: '1793178871000-0002', event: { data: { part: 0, parts: 1 } } });
+    ws.emit('close', 1012, '');                 // a new book epoch: every hl.book connection is closed
+    await vi.waitFor(() => expect(sockets).toHaveLength(2));
+    const ws2 = sockets[1];
+    ws2.emit('open');
+    expect(ws2.sent).toEqual([
+      { action: 'subscribe', id: 'hl_book', channel: 'hl.book', filter: { coin: ['BTC'] } },
+      { action: 'subscribe', id: 'hl_fills', channel: 'hl.fills', filter: { coin: ['BTC'] }, cursor: '1793178870000-0001' },
+    ]);
+    ws2.frame({ type: 'error', id: 'hl_book', code: 'snapshot_unavailable', message: 'the book producer is not running' });
+    await vi.waitFor(() => expect(ws2.sent).toHaveLength(3));
+    expect(ws2.sent.at(-1)).toEqual({ action: 'subscribe', id: 'hl_book', channel: 'hl.book', filter: { coin: ['BTC'] } });
+    expect(sleep).toHaveBeenCalledWith(1000);
+    ws2.emit('close', 4410, 'replaced');
+    await expect(done).resolves.toBe(1);
+  });
+
+  it('streamSubs: hl.book gets one subscription per coin, other channels one each', () => {
+    const subs = streamSubs(['hl.book', 'hl.fills'], { coin: ['BTC', 'xyz:NVDA'], min_usd: 5 });
+    expect(subs.map((s) => [s.id, s.filter.coin])).toEqual([
+      ['hl_book_BTC', ['BTC']], ['hl_book_xyz_NVDA', ['xyz:NVDA']], ['hl_fills', ['BTC', 'xyz:NVDA']],
+    ]);
+    expect(streamSubs(['hl.liquidations'], {})[0]).toEqual({ id: 'hl_liquidations', channel: 'hl.liquidations', filter: undefined, cursor: undefined });
   });
 
   it('stdout full: pauses the socket, still answers pings, resumes on drain', async () => {
